@@ -418,10 +418,10 @@ theorem densityPenalty_eq_iSup (π P : Measure Ω) [IsFiniteMeasure π] [IsFinit
   sorry
 
 include hconv hcont h1 hnn hsl in
-/-- 0.3 On a pseudo-metrizable space with its Borel σ-algebra the supremum may be taken over
+/-- 0.3 On a Polish space with its Borel σ-algebra the supremum may be taken over
 bounded continuous functions. -/
 theorem densityPenalty_eq_iSup_boundedContinuous {Ω : Type*} [TopologicalSpace Ω]
-    [TopologicalSpace.PseudoMetrizableSpace Ω] [MeasurableSpace Ω] [BorelSpace Ω]
+    [PolishSpace Ω] [MeasurableSpace Ω] [BorelSpace Ω]
     (π P : Measure Ω) [IsFiniteMeasure π] [IsFiniteMeasure P] :
     densityPenalty h π P =
       ⨆ g : BoundedContinuousFunction Ω ℝ,
@@ -437,9 +437,9 @@ theorem convexOn_densityPenalty :
 
 include hconv hcont h1 hnn hsl in
 /-- 0.3 Joint lower semicontinuity for the weak topology on pairs of finite measures of a
-pseudo-metrizable space with its Borel σ-algebra. -/
+Polish space with its Borel σ-algebra. -/
 theorem lowerSemicontinuous_densityPenalty {Ω : Type*} [TopologicalSpace Ω]
-    [TopologicalSpace.PseudoMetrizableSpace Ω] [MeasurableSpace Ω] [BorelSpace Ω] :
+    [PolishSpace Ω] [MeasurableSpace Ω] [BorelSpace Ω] :
     LowerSemicontinuous fun p : FiniteMeasure Ω × FiniteMeasure Ω ↦
       densityPenalty h (p.1 : Measure Ω) (p.2 : Measure Ω) := by
   sorry
@@ -447,7 +447,7 @@ theorem lowerSemicontinuous_densityPenalty {Ω : Type*} [TopologicalSpace Ω]
 include hconv hcont h1 hnn hsl in
 /-- 0.3 The specialization to pairs of probability measures. -/
 theorem lowerSemicontinuous_densityPenalty_probabilityMeasure {Ω : Type*} [TopologicalSpace Ω]
-    [TopologicalSpace.PseudoMetrizableSpace Ω] [MeasurableSpace Ω] [BorelSpace Ω] :
+    [PolishSpace Ω] [MeasurableSpace Ω] [BorelSpace Ω] :
     LowerSemicontinuous fun p : ProbabilityMeasure Ω × ProbabilityMeasure Ω ↦
       densityPenalty h (p.1 : Measure Ω) (p.2 : Measure Ω) := by
   sorry
@@ -1041,9 +1041,10 @@ def FinitePenaltyRecovery (h : ℝ → ℝ) (c : X × Y → EReal) (μ : Measure
     ∃ (σ : Measure (X × Y)) (hσ : IsCoupling σ μ ν), densityPenalty h σ (μ.prod ν) ≠ ∞ ∧
       planCostBddBelow σ hσ lb ≤ planCostBddBelow π hπ lb + (δ : EReal)
 
-/-- 5.2 Weak recovery (hypothesis): every coupling is a weak limit of couplings of finite penalty
-whose costs have limsup at most its cost. -/
-def WeakRecovery [TopologicalSpace X] [TopologicalSpace Y] [OpensMeasurableSpace (X × Y)]
+/-- 5.2 Weak recovery (hypothesis), on Polish spaces with their Borel σ-algebras: every coupling
+is a weak limit of couplings of finite penalty whose costs have limsup at most its cost. -/
+def WeakRecovery [TopologicalSpace X] [PolishSpace X] [BorelSpace X]
+    [TopologicalSpace Y] [PolishSpace Y] [BorelSpace Y]
     (h : ℝ → ℝ) (c : X × Y → EReal) (μ : ProbabilityMeasure X) (ν : ProbabilityMeasure Y)
     (lb : IntegrableSplitLowerBound c (μ : Measure X) (ν : Measure Y)) : Prop :=
   ∀ (π : ProbabilityMeasure (X × Y)) (hπ : IsCoupling (π : Measure (X × Y)) μ ν),
@@ -1123,9 +1124,10 @@ theorem finitePenaltyRecovery_iff_tendsto {c : X × Y → EReal} {μ : Measure X
         (𝓝 (transportCostBddBelow c μ ν lb)) := by
   sorry
 
-/-- 5.2 Weak recovery implies finite-penalty recovery. -/
-theorem WeakRecovery.finitePenaltyRecovery {X Y : Type*} [MeasurableSpace X] [MeasurableSpace Y]
-    [TopologicalSpace X] [TopologicalSpace Y] [OpensMeasurableSpace (X × Y)]
+/-- 5.2 Weak recovery implies finite-penalty recovery, on Polish spaces. -/
+theorem WeakRecovery.finitePenaltyRecovery {X Y : Type*}
+    [TopologicalSpace X] [PolishSpace X] [MeasurableSpace X] [BorelSpace X]
+    [TopologicalSpace Y] [PolishSpace Y] [MeasurableSpace Y] [BorelSpace Y]
     {c : X × Y → EReal} {μ : ProbabilityMeasure X} {ν : ProbabilityMeasure Y}
     {lb : IntegrableSplitLowerBound c (μ : Measure X) (ν : Measure Y)}
     (hw : WeakRecovery h c μ ν lb) :
