@@ -448,4 +448,463 @@ theorem densityPenalty_map_eq {T : Ω → Z} (hT : Measurable T) (π P : Measure
 
 end Layer0
 
+/-! ## Layer 1: the regularized problem -/
+
+section Layer1
+
+variable {X Y Ω : Type*} [MeasurableSpace X] [MeasurableSpace Y] [MeasurableSpace Ω]
+variable {h : ℝ → ℝ}
+variable (hconv : ConvexOn ℝ (Ici 0) h) (hcont : ContinuousOn h (Ici 0)) (h1 : h 1 = 0)
+  (hnn : ∀ t, 0 ≤ t → 0 ≤ h t) (hsl : Tendsto (fun t ↦ h t / t) atTop atTop)
+  (hsc : StrictConvexOn ℝ (Ici 0) h)
+
+/-- 1.1 The cost of a coupling is at least `∫ lb.fst dμ + ∫ lb.snd dν`. -/
+theorem integral_lowerBound_le_planCostBddBelow {c : X × Y → EReal} {μ : Measure X}
+    {ν : Measure Y} (lb : IntegrableSplitLowerBound c μ ν) {π : Measure (X × Y)}
+    (hπ : IsCoupling π μ ν) :
+    ((∫ x, lb.fst x ∂μ + ∫ y, lb.snd y ∂ν : ℝ) : EReal) ≤ planCostBddBelow π hπ lb := by
+  sorry
+
+/-- 1.1 The affine identity: along a segment of couplings the cost
+`planCostBddBelow (t • π₁ + (1 - t) • π₂)` is `t` times that of `π₁` plus `1 - t` times that of
+`π₂`, for `0 ≤ t ≤ 1`. -/
+theorem planCostBddBelow_affine {c : X × Y → EReal} {μ : Measure X} {ν : Measure Y}
+    (lb : IntegrableSplitLowerBound c μ ν) {π₁ π₂ : Measure (X × Y)}
+    (hπ₁ : IsCoupling π₁ μ ν) (hπ₂ : IsCoupling π₂ μ ν) {t : ℝ} (ht₀ : 0 ≤ t) (ht₁ : t ≤ 1)
+    (hmix : IsCoupling (ENNReal.ofReal t • π₁ + ENNReal.ofReal (1 - t) • π₂) μ ν) :
+    planCostBddBelow (ENNReal.ofReal t • π₁ + ENNReal.ofReal (1 - t) • π₂) hmix lb =
+      (t : EReal) * planCostBddBelow π₁ hπ₁ lb +
+        ((1 - t : ℝ) : EReal) * planCostBddBelow π₂ hπ₂ lb := by
+  sorry
+
+/-- 1.1 The value does not depend on the lower bound. -/
+theorem regularizedTransportCost_congr_lowerBound {c : X × Y → EReal} (ε : ℝ≥0)
+    {μ : Measure X} {ν : Measure Y} (P : Measure (X × Y))
+    (lb lb' : IntegrableSplitLowerBound c μ ν) :
+    regularizedTransportCost h ε c μ ν P lb = regularizedTransportCost h ε c μ ν P lb' := by
+  sorry
+
+/-- 1.1 The predicate `IsRegularizedOptimal` does not depend on the lower bound. -/
+theorem isRegularizedOptimal_congr_lowerBound {c : X × Y → EReal} (ε : ℝ≥0)
+    {π : Measure (X × Y)} {μ : Measure X} {ν : Measure Y} {P : Measure (X × Y)}
+    (lb lb' : IntegrableSplitLowerBound c μ ν) :
+    IsRegularizedOptimal h ε c π μ ν P lb ↔ IsRegularizedOptimal h ε c π μ ν P lb' := by
+  sorry
+
+/-- 1.1 Bridge to the transport cost: the value at `ε = 0` is
+`transportCostBddBelow c μ ν lb`. -/
+theorem regularizedTransportCost_zero {c : X × Y → EReal} {μ : Measure X} {ν : Measure Y}
+    (P : Measure (X × Y)) (lb : IntegrableSplitLowerBound c μ ν) :
+    regularizedTransportCost h 0 c μ ν P lb = transportCostBddBelow c μ ν lb := by
+  sorry
+
+/-- 1.1 For a cost `c : X × Y → ℝ≥0∞` the value at `ε = 0` is the coercion of
+`TauCeti.transportCost c μ ν`. -/
+theorem regularizedTransportCost_zero_coe (c : X × Y → ℝ≥0∞) {μ : Measure X} {ν : Measure Y}
+    (P : Measure (X × Y)) (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν) :
+    regularizedTransportCost h 0 (fun z ↦ (c z : EReal)) μ ν P lb =
+      ((transportCost c μ ν : ℝ≥0∞) : EReal) := by
+  sorry
+
+/-- 1.1 Every coupling bounds the value from above. -/
+theorem regularizedTransportCost_le {c : X × Y → EReal} (ε : ℝ≥0) {μ : Measure X}
+    {ν : Measure Y} (P : Measure (X × Y)) (lb : IntegrableSplitLowerBound c μ ν)
+    {π : Measure (X × Y)} (hπ : IsCoupling π μ ν) :
+    regularizedTransportCost h ε c μ ν P lb ≤
+      planCostBddBelow π hπ lb + ((ε : ℝ) : EReal) * ((densityPenalty h π P : ℝ≥0∞) : EReal) := by
+  sorry
+
+/-- 1.1 The value at `ε = 0` is a lower bound: `C₀ ≤ C_ε`. -/
+theorem transportCostBddBelow_le_regularizedTransportCost {c : X × Y → EReal} (ε : ℝ≥0)
+    {μ : Measure X} {ν : Measure Y} (P : Measure (X × Y))
+    (lb : IntegrableSplitLowerBound c μ ν) :
+    transportCostBddBelow c μ ν lb ≤ regularizedTransportCost h ε c μ ν P lb := by
+  sorry
+
+/-- 1.1 The value is at least `∫ lb.fst dμ + ∫ lb.snd dν`. -/
+theorem integral_lowerBound_le_regularizedTransportCost {c : X × Y → EReal} (ε : ℝ≥0)
+    {μ : Measure X} {ν : Measure Y} (P : Measure (X × Y))
+    (lb : IntegrableSplitLowerBound c μ ν) :
+    ((∫ x, lb.fst x ∂μ + ∫ y, lb.snd y ∂ν : ℝ) : EReal) ≤
+      regularizedTransportCost h ε c μ ν P lb := by
+  sorry
+
+/-- 1.1 For a cost `c : X × Y → ℝ≥0∞`, coerced to `EReal`, the value is the coercion of
+`⨅ π, ⨅ (_ : IsCoupling π μ ν), ∫⁻ c dπ + ε * densityPenalty h π P`. -/
+theorem regularizedTransportCost_coe (c : X × Y → ℝ≥0∞) (ε : ℝ≥0) {μ : Measure X}
+    {ν : Measure Y} (P : Measure (X × Y)) (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν) :
+    regularizedTransportCost h ε (fun z ↦ (c z : EReal)) μ ν P lb =
+      ((⨅ (π : Measure (X × Y)) (_ : IsCoupling π μ ν),
+        (∫⁻ z, c z ∂π + ε * densityPenalty h π P) : ℝ≥0∞) : EReal) := by
+  sorry
+
+/-- 1.1 Bridge to entropic transport: for finite `μ`, `ν` and a cost with values in `ℝ≥0∞`, the
+value for `klFun` and `P = μ.prod ν` is the coercion of `entropicTransportCost c ε μ ν`. -/
+theorem regularizedTransportCost_klFun (c : X × Y → ℝ≥0∞) (ε : ℝ≥0) (μ : Measure X)
+    (ν : Measure Y) [IsFiniteMeasure μ] [IsFiniteMeasure ν]
+    (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν) :
+    regularizedTransportCost klFun ε (fun z ↦ (c z : EReal)) μ ν (μ.prod ν) lb =
+      ((entropicTransportCost c ε μ ν : ℝ≥0∞) : EReal) := by
+  sorry
+
+/-- 1.1 For `ε > 0`, the value is less than `⊤` exactly when some coupling has finite cost and
+finite penalty. -/
+theorem regularizedTransportCost_lt_top_iff {c : X × Y → EReal} {ε : ℝ≥0} (hε : 0 < ε)
+    {μ : Measure X} {ν : Measure Y} (P : Measure (X × Y))
+    (lb : IntegrableSplitLowerBound c μ ν) :
+    regularizedTransportCost h ε c μ ν P lb < ⊤ ↔
+      ∃ (π : Measure (X × Y)) (hπ : IsCoupling π μ ν),
+        planCostBddBelow π hπ lb < ⊤ ∧ densityPenalty h π P ≠ ∞ := by
+  sorry
+
+/-- 1.1 For a cost with values in `ℝ≥0∞` and `ε = 0`, `IsRegularizedOptimal` is
+`TauCeti.IsOptimalCoupling`. -/
+theorem isRegularizedOptimal_zero_iff (c : X × Y → ℝ≥0∞) {π : Measure (X × Y)} {μ : Measure X}
+    {ν : Measure Y} (P : Measure (X × Y))
+    (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν) :
+    IsRegularizedOptimal h 0 (fun z ↦ (c z : EReal)) π μ ν P lb ↔ IsOptimalCoupling c π μ ν := by
+  sorry
+
+/-- 1.1 An optimal coupling has objective at most that of every coupling, and a coupling with
+this property is optimal. -/
+theorem isRegularizedOptimal_iff_le {c : X × Y → EReal} {ε : ℝ≥0} {π : Measure (X × Y)}
+    {μ : Measure X} {ν : Measure Y} {P : Measure (X × Y)}
+    (lb : IntegrableSplitLowerBound c μ ν) :
+    IsRegularizedOptimal h ε c π μ ν P lb ↔
+      ∃ hπ : IsCoupling π μ ν, ∀ (σ : Measure (X × Y)) (hσ : IsCoupling σ μ ν),
+        planCostBddBelow π hπ lb + ((ε : ℝ) : EReal) * ((densityPenalty h π P : ℝ≥0∞) : EReal) ≤
+          planCostBddBelow σ hσ lb + ((ε : ℝ) : EReal) * ((densityPenalty h σ P : ℝ≥0∞) : EReal) := by
+  sorry
+
+/-- 1.1 For `ε > 0` and value less than `⊤`, an optimal coupling has finite cost and finite
+penalty, and is absolutely continuous with respect to `P`. -/
+theorem IsRegularizedOptimal.finite {c : X × Y → EReal} {ε : ℝ≥0} (hε : 0 < ε)
+    {π : Measure (X × Y)} {μ : Measure X} {ν : Measure Y} {P : Measure (X × Y)}
+    (lb : IntegrableSplitLowerBound c μ ν) (hopt : IsRegularizedOptimal h ε c π μ ν P lb)
+    (hlt : regularizedTransportCost h ε c μ ν P lb < ⊤) :
+    planCostBddBelow π hopt.toIsCoupling lb < ⊤ ∧ densityPenalty h π P ≠ ∞ ∧ π ≪ P := by
+  sorry
+
+include h1 in
+/-- 1.1 The case `c ≡ 0`: for probability `μ`, `ν` and `P = μ.prod ν` it is `0`, the product coupling being optimal. -/
+theorem regularizedTransportCost_zero_cost (ε : ℝ≥0) (μ : Measure X) (ν : Measure Y)
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν]
+    (lb : IntegrableSplitLowerBound (fun _ : X × Y ↦ (0 : EReal)) μ ν) :
+    regularizedTransportCost h ε (fun _ ↦ 0) μ ν (μ.prod ν) lb = 0 ∧
+      IsRegularizedOptimal h ε (fun _ ↦ 0) (μ.prod ν) μ ν (μ.prod ν) lb := by
+  sorry
+
+include hconv hcont h1 hnn hsl hsc in
+/-- 1.2 Uniqueness: for strictly convex superlinear `h`, finite `P`, `μ`, `ν`, `ε > 0` and
+value less than `⊤`, at most one coupling is optimal. -/
+theorem IsRegularizedOptimal.unique {c : X × Y → EReal} {ε : ℝ≥0} (hε : 0 < ε)
+    {μ : Measure X} {ν : Measure Y} {P : Measure (X × Y)} [IsFiniteMeasure P]
+    [IsFiniteMeasure μ] [IsFiniteMeasure ν] (lb : IntegrableSplitLowerBound c μ ν)
+    (hlt : regularizedTransportCost h ε c μ ν P lb < ⊤) {π₁ π₂ : Measure (X × Y)}
+    (h₁ : IsRegularizedOptimal h ε c π₁ μ ν P lb) (h₂ : IsRegularizedOptimal h ε c π₂ μ ν P lb) :
+    π₁ = π₂ := by
+  sorry
+
+section Polish
+
+variable [TopologicalSpace X] [PolishSpace X] [BorelSpace X]
+  [TopologicalSpace Y] [PolishSpace Y] [BorelSpace Y]
+
+/-- 1.3 The cost `π ↦ planCostBddBelow π hπ lb` is lower semicontinuous on `Coupling μ ν` for a
+lower semicontinuous cost, without upper semicontinuity of the split terms. -/
+theorem lowerSemicontinuous_planCostBddBelow_of_lowerSemicontinuous
+    {c : X × Y → EReal} {μ : ProbabilityMeasure X} {ν : ProbabilityMeasure Y}
+    (lb : IntegrableSplitLowerBound c (μ : Measure X) (ν : Measure Y)) (hc : LowerSemicontinuous c) :
+    LowerSemicontinuous fun π : Coupling μ ν ↦
+      planCostBddBelow (π.1 : Measure (X × Y)) π.2 lb := by
+  sorry
+
+include hconv hcont h1 hnn hsl in
+/-- 1.3 Existence on Polish spaces: for a lower semicontinuous cost with lower bound `lb`, a finite
+reference `P` and a superlinear penalty function, an optimal coupling exists (the value is possibly
+`⊤`). -/
+theorem exists_isRegularizedOptimal {c : X × Y → EReal} (ε : ℝ≥0)
+    {μ : ProbabilityMeasure X} {ν : ProbabilityMeasure Y} (P : Measure (X × Y))
+    [IsFiniteMeasure P] (lb : IntegrableSplitLowerBound c (μ : Measure X) (ν : Measure Y))
+    (hc : LowerSemicontinuous c) :
+    ∃ π : Measure (X × Y), IsRegularizedOptimal h ε c π μ ν P lb := by
+  sorry
+
+end Polish
+
+end Layer1
+
+/-! ## Layer 2: duality and potentials -/
+
+section Layer2
+
+variable {X Y : Type*} [MeasurableSpace X] [MeasurableSpace Y]
+variable {h : ℝ → ℝ}
+variable (hconv : ConvexOn ℝ (Ici 0) h) (hcont : ContinuousOn h (Ici 0)) (h1 : h 1 = 0)
+  (hnn : ∀ t, 0 ≤ t → 0 ≤ h t) (hsl : Tendsto (fun t ↦ h t / t) atTop atTop)
+  (hsc : StrictConvexOn ℝ (Ici 0) h) (hdiff : ∀ t, 0 < t → DifferentiableAt ℝ h t)
+
+/-- 2.1 Bridge to the entropic dual value: for a nonnegative real cost,
+`regularizedDualValue klFun ε c μ ν φ ψ = entropicDualValue (ENNReal.ofReal ∘ c) ε μ ν φ ψ`. -/
+theorem regularizedDualValue_klFun (c : X × Y → ℝ) (hc : ∀ z, 0 ≤ c z) (ε : ℝ≥0)
+    (μ : Measure X) (ν : Measure Y) (φ : X → ℝ) (ψ : Y → ℝ) :
+    regularizedDualValue klFun ε c μ ν φ ψ =
+      entropicDualValue (fun z ↦ ENNReal.ofReal (c z)) ε μ ν φ ψ := by
+  sorry
+
+/-- 2.1 Gauge invariance of the dual value. -/
+theorem regularizedDualValue_gauge (c : X × Y → ℝ) (ε : ℝ≥0) (μ : Measure X) (ν : Measure Y)
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] (φ : X → ℝ) (ψ : Y → ℝ) (a : ℝ)
+    (hφ : Integrable φ μ) (hψ : Integrable ψ ν) :
+    regularizedDualValue h ε c μ ν (fun x ↦ φ x + a) (fun y ↦ ψ y - a) =
+      regularizedDualValue h ε c μ ν φ ψ := by
+  sorry
+
+/-- 2.1 The dual value depends only on the almost-everywhere classes of the potentials. -/
+theorem regularizedDualValue_congr_ae (c : X × Y → ℝ) (ε : ℝ≥0) (μ : Measure X) (ν : Measure Y)
+    {φ φ' : X → ℝ} {ψ ψ' : Y → ℝ} (hφ : φ =ᵐ[μ] φ') (hψ : ψ =ᵐ[ν] ψ') :
+    regularizedDualValue h ε c μ ν φ ψ = regularizedDualValue h ε c μ ν φ' ψ' := by
+  sorry
+
+include hconv hcont h1 hnn hsl in
+/-- 2.1 Weak duality in `EReal`: for bounded measurable potentials and cost, probability
+marginals and `ε > 0`, the dual value is at most the objective of every coupling. -/
+theorem regularizedDualValue_le_objective {c : X × Y → ℝ} (hc : IsBoundedMeasurable c)
+    {ε : ℝ≥0} (hε : 0 < ε) {μ : Measure X} {ν : Measure Y} [IsProbabilityMeasure μ]
+    [IsProbabilityMeasure ν] {φ : X → ℝ} {ψ : Y → ℝ} (hφ : IsBoundedMeasurable φ)
+    (hψ : IsBoundedMeasurable ψ) (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν)
+    {π : Measure (X × Y)} (hπ : IsCoupling π μ ν) :
+    ((regularizedDualValue h ε c μ ν φ ψ : ℝ) : EReal) ≤
+      planCostBddBelow π hπ lb + ((ε : ℝ) : EReal) * ((densityPenalty h π (μ.prod ν) : ℝ≥0∞) : EReal) := by
+  sorry
+
+include hconv hcont h1 hnn hsl hsc in
+/-- 2.1 The equality case of weak duality: for a coupling of finite penalty, equality holds
+exactly when `π = (μ ⊗ ν).withDensity ((h*)' ∘ ((φ ⊕ ψ - c)/ε))` (Di Marino–Gerolin,
+Proposition 3.5). -/
+theorem regularizedDualValue_eq_objective_iff {c : X × Y → ℝ} (hc : IsBoundedMeasurable c)
+    {ε : ℝ≥0} (hε : 0 < ε) {μ : Measure X} {ν : Measure Y} [IsProbabilityMeasure μ]
+    [IsProbabilityMeasure ν] {φ : X → ℝ} {ψ : Y → ℝ} (hφ : IsBoundedMeasurable φ)
+    (hψ : IsBoundedMeasurable ψ) (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν)
+    {π : Measure (X × Y)} (hπ : IsCoupling π μ ν) (hfin : densityPenalty h π (μ.prod ν) ≠ ∞) :
+    ((regularizedDualValue h ε c μ ν φ ψ : ℝ) : EReal) =
+        planCostBddBelow π hπ lb + ((ε : ℝ) : EReal) * ((densityPenalty h π (μ.prod ν) : ℝ≥0∞) : EReal) ↔
+      π = potentialPlan h ε c μ ν φ ψ := by
+  sorry
+
+include hconv hcont h1 hnn hsl hsc hdiff in
+/-- 2.2 The transform is the root: for regular `h`, bounded measurable `φ` and `y`,
+`∫ (h*)'((φ x + t - c (x, y))/ε) dμ(x) = 1` at `t = regularizedTransform h ε c μ φ y`. -/
+theorem integral_penaltyConjDeriv_regularizedTransform {c : X × Y → ℝ} (hc : IsBoundedMeasurable c)
+    {ε : ℝ≥0} (hε : 0 < ε) {μ : Measure X} [IsProbabilityMeasure μ] {φ : X → ℝ}
+    (hφ : IsBoundedMeasurable φ) (y : Y) :
+    ∫ x, penaltyConjDeriv h ((φ x + regularizedTransform h ε c μ φ y - c (x, y)) / ε) ∂μ = 1 := by
+  sorry
+
+include hconv hcont h1 hnn hsl hsc hdiff in
+/-- 2.2 The transform is measurable and bounded, with oscillation at most `2M` when `|c| ≤ M`
+(Di Marino–Gerolin, Lemma 3.1(i)). -/
+theorem regularizedTransform_measurable_bounded {c : X × Y → ℝ} (hc : IsBoundedMeasurable c)
+    {ε : ℝ≥0} (hε : 0 < ε) {μ : Measure X} [IsProbabilityMeasure μ] {φ : X → ℝ}
+    (hφ : IsBoundedMeasurable φ) {M : ℝ} (hM : ∀ z, |c z| ≤ M) :
+    IsBoundedMeasurable (regularizedTransform h ε c μ φ) ∧
+      ∀ y y', |regularizedTransform h ε c μ φ y - regularizedTransform h ε c μ φ y'| ≤ 2 * M := by
+  sorry
+
+include hconv hcont h1 hnn hsl hsc hdiff in
+/-- 2.2 For fixed `φ` the transform is the unique maximizer of
+`ψ ↦ regularizedDualValue h ε c μ ν φ ψ` (their Lemma 3.2), up to `ν`-null sets. -/
+theorem regularizedTransform_isMaxOn {c : X × Y → ℝ} (hc : IsBoundedMeasurable c)
+    {ε : ℝ≥0} (hε : 0 < ε) {μ : Measure X} {ν : Measure Y} [IsProbabilityMeasure μ]
+    [IsProbabilityMeasure ν] {φ : X → ℝ} (hφ : IsBoundedMeasurable φ) {ψ : Y → ℝ}
+    (hψ : IsBoundedMeasurable ψ) :
+    regularizedDualValue h ε c μ ν φ ψ ≤
+        regularizedDualValue h ε c μ ν φ (regularizedTransform h ε c μ φ) ∧
+      (regularizedDualValue h ε c μ ν φ ψ =
+          regularizedDualValue h ε c μ ν φ (regularizedTransform h ε c μ φ) →
+        ψ =ᵐ[ν] regularizedTransform h ε c μ φ) := by
+  sorry
+
+include hconv hcont h1 hnn hsl hsc hdiff in
+/-- 2.2 The second marginal of the candidate measure of `(φ, transform of φ)` is `ν`. -/
+theorem potentialPlan_snd_regularizedTransform {c : X × Y → ℝ} (hc : IsBoundedMeasurable c)
+    {ε : ℝ≥0} (hε : 0 < ε) {μ : Measure X} {ν : Measure Y} [IsProbabilityMeasure μ]
+    [IsProbabilityMeasure ν] {φ : X → ℝ} (hφ : IsBoundedMeasurable φ) :
+    (potentialPlan h ε c μ ν φ (regularizedTransform h ε c μ φ)).snd = ν := by
+  sorry
+
+include hconv hcont h1 hnn hsl hsc hdiff in
+/-- 2.2 For `klFun` the transform is the soft `c`-transform
+`ψ(y) = -ε log ∫ exp((φ(x) - c(x, y))/ε) dμ(x)`. -/
+theorem regularizedTransform_klFun {c : X × Y → ℝ} (hc : IsBoundedMeasurable c)
+    {ε : ℝ≥0} (hε : 0 < ε) {μ : Measure X} [IsProbabilityMeasure μ] {φ : X → ℝ}
+    (hφ : IsBoundedMeasurable φ) (y : Y) :
+    regularizedTransform klFun ε c μ φ y =
+      -ε * Real.log (∫ x, Real.exp ((φ x - c (x, y)) / ε) ∂μ) := by
+  sorry
+
+section Polish
+
+variable [TopologicalSpace X] [PolishSpace X] [BorelSpace X]
+  [TopologicalSpace Y] [PolishSpace Y] [BorelSpace Y]
+
+include hconv hcont h1 hnn hsl hsc hdiff in
+/-- 2.3 Strong duality with attainment by bounded measurable potentials (Di Marino–Gerolin,
+Theorem 3.4 and 3.6): `C_ε.toReal` is the supremum of the dual value over bounded measurable pairs,
+attained by a bounded pair. -/
+theorem regularizedTransportCost_toReal_eq_iSup {c : X × Y → ℝ} (hc : IsBoundedMeasurable c)
+    {ε : ℝ≥0} (hε : 0 < ε) {μ : Measure X} {ν : Measure Y} [IsProbabilityMeasure μ]
+    [IsProbabilityMeasure ν] (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν) :
+    (regularizedTransportCost h ε (fun z ↦ (c z : EReal)) μ ν (μ.prod ν) lb).toReal =
+        ⨆ p : {p : (X → ℝ) × (Y → ℝ) // IsBoundedMeasurable p.1 ∧ IsBoundedMeasurable p.2},
+          regularizedDualValue h ε c μ ν p.1.1 p.1.2 ∧
+      ∃ (φ : X → ℝ) (ψ : Y → ℝ), IsBoundedMeasurable φ ∧ IsBoundedMeasurable ψ ∧
+        regularizedDualValue h ε c μ ν φ ψ =
+          (regularizedTransportCost h ε (fun z ↦ (c z : EReal)) μ ν (μ.prod ν) lb).toReal := by
+  sorry
+
+include hconv hcont h1 hnn hsl hsc hdiff in
+/-- 2.3 For every maximizing bounded measurable pair the optimal coupling is
+`(μ ⊗ ν).withDensity ((h*)' ∘ ((φ ⊕ ψ - c)/ε))`. -/
+theorem isRegularizedOptimal_potentialPlan {c : X × Y → ℝ} (hc : IsBoundedMeasurable c)
+    {ε : ℝ≥0} (hε : 0 < ε) {μ : Measure X} {ν : Measure Y} [IsProbabilityMeasure μ]
+    [IsProbabilityMeasure ν] (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν)
+    {φ : X → ℝ} {ψ : Y → ℝ} (hφ : IsBoundedMeasurable φ) (hψ : IsBoundedMeasurable ψ)
+    (hmax : ∀ φ' ψ', IsBoundedMeasurable φ' → IsBoundedMeasurable ψ' →
+      regularizedDualValue h ε c μ ν φ' ψ' ≤ regularizedDualValue h ε c μ ν φ ψ) :
+    IsRegularizedOptimal h ε (fun z ↦ (c z : EReal)) (potentialPlan h ε c μ ν φ ψ) μ ν (μ.prod ν)
+      lb := by
+  sorry
+
+include hconv hcont h1 hnn hsl hsc hdiff in
+/-- 2.4 Item 1, full support and uniqueness of potentials: if
+`ε |h'(0)| > 2 min {Δ_X(c), Δ_Y(c)}` (in particular if `h'(0) = -∞`), the optimal coupling is
+equivalent to `μ ⊗ ν` and the potentials are unique up to the gauge. -/
+theorem potentials_unique_of_two_mul_osc_lt {c : X × Y → ℝ} (hc : IsBoundedMeasurable c)
+    {ε : ℝ≥0} (hε : 0 < ε) {μ : Measure X} {ν : Measure Y} [IsProbabilityMeasure μ]
+    [IsProbabilityMeasure ν]
+    (hosc : ((2 * min (oscFst c) (oscSnd c) : ℝ) : EReal) < (ε : EReal) * -penaltyDerivZero h)
+    {φ φ' : X → ℝ} {ψ ψ' : Y → ℝ} (hφ : IsBoundedMeasurable φ) (hψ : IsBoundedMeasurable ψ)
+    (hφ' : IsBoundedMeasurable φ') (hψ' : IsBoundedMeasurable ψ')
+    (hmax : ∀ φ' ψ', IsBoundedMeasurable φ' → IsBoundedMeasurable ψ' →
+      regularizedDualValue h ε c μ ν φ' ψ' ≤ regularizedDualValue h ε c μ ν φ ψ)
+    (hmax' : regularizedDualValue h ε c μ ν φ' ψ' = regularizedDualValue h ε c μ ν φ ψ) :
+    (potentialPlan h ε c μ ν φ ψ ≪ μ.prod ν ∧ μ.prod ν ≪ potentialPlan h ε c μ ν φ ψ) ∧
+      ∃ a : ℝ, φ' =ᵐ[μ] (fun x ↦ φ x + a) ∧ ψ' =ᵐ[ν] (fun y ↦ ψ y - a) := by
+  sorry
+
+end Polish
+
+section Compact
+
+variable {Ω₁ Ω₂ : Type*} [MetricSpace Ω₁] [CompactSpace Ω₁] [MeasurableSpace Ω₁] [BorelSpace Ω₁]
+  [MetricSpace Ω₂] [CompactSpace Ω₂] [MeasurableSpace Ω₂] [BorelSpace Ω₂]
+
+include hconv hcont h1 hnn hsl in
+/-- 2.5 Lorenz–Mahler, Theorem 3.1 with `P = λ₁ ⊗ λ₂`: for `λ_i` finite with full support,
+`μ_i ≪ λ_i` probability measures of finite penalty, a continuous cost and `ε > 0`, the regularized
+cost of the coerced cost is the supremum over continuous potentials, and the primal problem has a
+minimizer when this value is finite. -/
+theorem regularizedTransportCost_eq_iSup_continuous (lam₁ : Measure Ω₁) (lam₂ : Measure Ω₂)
+    [IsFiniteMeasure lam₁] [IsFiniteMeasure lam₂] [lam₁.IsOpenPosMeasure] [lam₂.IsOpenPosMeasure]
+    (μ : Measure Ω₁) (ν : Measure Ω₂) [IsProbabilityMeasure μ] [IsProbabilityMeasure ν]
+    (hμ : μ ≪ lam₁) (hν : ν ≪ lam₂) (hμh : densityPenalty h μ lam₁ ≠ ∞)
+    (hνh : densityPenalty h ν lam₂ ≠ ∞) {c : Ω₁ × Ω₂ → ℝ} (hc : Continuous c) {ε : ℝ≥0}
+    (hε : 0 < ε) (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν) :
+    regularizedTransportCost h ε (fun z ↦ (c z : EReal)) μ ν (lam₁.prod lam₂) lb =
+        ⨆ α : C(Ω₁, ℝ) × C(Ω₂, ℝ),
+          ((∫ x, α.1 x ∂μ + ∫ y, α.2 y ∂ν -
+            ε * ∫ z, penaltyConj h ((α.1 z.1 + α.2 z.2 - c z) / ε) ∂(lam₁.prod lam₂) : ℝ) : EReal) ∧
+      (regularizedTransportCost h ε (fun z ↦ (c z : EReal)) μ ν (lam₁.prod lam₂) lb ≠ ⊤ →
+        ∃ π : Measure (Ω₁ × Ω₂),
+          IsRegularizedOptimal h ε (fun z ↦ (c z : EReal)) π μ ν (lam₁.prod lam₂) lb) := by
+  sorry
+
+end Compact
+
+end Layer2
+
+/-! ## Layer 3: finite spaces -/
+
+section Layer3
+
+variable {ι κ : Type*} [Fintype ι] [Fintype κ] [MeasurableSpace ι] [MeasurableSingletonClass ι]
+  [MeasurableSpace κ] [MeasurableSingletonClass κ]
+variable {h : ℝ → ℝ}
+variable (hconv : ConvexOn ℝ (Ici 0) h) (hcont : ContinuousOn h (Ici 0)) (h1 : h 1 = 0)
+  (hnn : ∀ t, 0 ≤ t → 0 ≤ h t) (hsl : Tendsto (fun t ↦ h t / t) atTop atTop)
+  (hsc : StrictConvexOn ℝ (Ici 0) h) (hdiff : ∀ t, 0 < t → DifferentiableAt ℝ h t)
+
+include hconv hcont h1 hnn hsl hsc in
+/-- 3.1 The minimum of the finite program is attained at a unique plan `π*(C)`. -/
+theorem existsUnique_isMinOn_regularizedObjective {ε : ℝ≥0} (hε : 0 < ε) (C : _root_.Matrix ι κ ℝ)
+    {a : ι → ℝ} {b : κ → ℝ} (ha : ∀ i, 0 < a i) (hb : ∀ j, 0 < b j) (ha1 : ∑ i, a i = 1)
+    (hb1 : ∑ j, b j = 1) :
+    ∃! π : _root_.Matrix ι κ ℝ, π ∈ _root_.Matrix.transportPolytope a b ∧
+      Matrix.regularizedObjective h ε C a b π = Matrix.regularizedValue h ε C a b := by
+  sorry
+
+include hconv hcont h1 hnn hsl hsc in
+/-- 3.1 Bridge: with `μ`, `ν` the measures of weights `a`, `b` and `c` the cost
+`(i, j) ↦ C_ij` coerced to `EReal`, the finite value is
+`(regularizedTransportCost h ε c μ ν (μ.prod ν) lb).toReal`. -/
+theorem regularizedValue_eq_toReal {ε : ℝ≥0} (hε : 0 < ε) (C : _root_.Matrix ι κ ℝ)
+    {a : ι → ℝ} {b : κ → ℝ} (ha : ∀ i, 0 < a i) (hb : ∀ j, 0 < b j) (ha1 : ∑ i, a i = 1)
+    (hb1 : ∑ j, b j = 1)
+    (lb : IntegrableSplitLowerBound (fun z : ι × κ ↦ ((C z.1 z.2 : ℝ) : EReal)) (weightMeasure a)
+      (weightMeasure b)) :
+    Matrix.regularizedValue h ε C a b =
+      (regularizedTransportCost h ε (fun z : ι × κ ↦ ((C z.1 z.2 : ℝ) : EReal)) (weightMeasure a)
+        (weightMeasure b) ((weightMeasure a).prod (weightMeasure b)) lb).toReal := by
+  sorry
+
+include hconv hcont h1 hnn hsl hsc in
+/-- 3.1 Bridge for the minimizer: the measure of weights `π*(C)` is the optimal coupling. -/
+theorem isRegularizedOptimal_of_isMinOn {ε : ℝ≥0} (hε : 0 < ε) (C : _root_.Matrix ι κ ℝ)
+    {a : ι → ℝ} {b : κ → ℝ} (ha : ∀ i, 0 < a i) (hb : ∀ j, 0 < b j) (ha1 : ∑ i, a i = 1)
+    (hb1 : ∑ j, b j = 1)
+    (lb : IntegrableSplitLowerBound (fun z : ι × κ ↦ ((C z.1 z.2 : ℝ) : EReal)) (weightMeasure a)
+      (weightMeasure b))
+    {π : _root_.Matrix ι κ ℝ} (hπ : π ∈ _root_.Matrix.transportPolytope a b)
+    (hmin : Matrix.regularizedObjective h ε C a b π = Matrix.regularizedValue h ε C a b) :
+    IsRegularizedOptimal h ε (fun z : ι × κ ↦ ((C z.1 z.2 : ℝ) : EReal))
+      (weightMeasure fun z : ι × κ ↦ π z.1 z.2) (weightMeasure a) (weightMeasure b)
+      ((weightMeasure a).prod (weightMeasure b)) lb := by
+  sorry
+
+/-- 3.2 The case `s₀ = -∞`: for `θ` injective with no zeros and `w` with nonzero entries, two
+admissible pairs `(f, g)`, `(f', g')` for the same `π` differ by the gauge `(f + α, g - α)`. -/
+theorem eq_add_gauge_of_admissible [Nonempty ι] [Nonempty κ] (w C π : _root_.Matrix ι κ ℝ)
+    (hw : ∀ i j, w i j ≠ 0) {ε : ℝ} (hε : 0 < ε) {θ : ℝ → ℝ} (hθinj : Function.Injective θ)
+    (hθ : ∀ s, θ s ≠ 0) {f f' : ι → ℝ} {g g' : κ → ℝ}
+    (hfg : ∀ i j, π i j = w i j * θ ((f i + g j - C i j) / ε))
+    (hfg' : ∀ i j, π i j = w i j * θ ((f' i + g' j - C i j) / ε)) :
+    ∃ α : ℝ, (∀ i, f' i = f i + α) ∧ ∀ j, g' j = g j - α := by
+  sorry
+
+include hconv hcont h1 hnn hsl hsc in
+/-- 3.4 Dependence on the cost: `C ↦ regularizedValue h ε C a b` is concave on the space of real
+matrices. -/
+theorem concaveOn_regularizedValue {ε : ℝ≥0} (a : ι → ℝ) (b : κ → ℝ) :
+    ConcaveOn ℝ univ fun C : _root_.Matrix ι κ ℝ ↦ Matrix.regularizedValue h ε C a b := by
+  sorry
+
+section Gradient
+
+open scoped Matrix.Norms.Frobenius
+
+include hconv hcont h1 hnn hsl hsc in
+/-- 3.4 The value is differentiable in the cost, with gradient `π*(C)` for the Frobenius inner
+product: `H ↦ ∑ π*_ij(C) H_ij`. -/
+theorem hasGradientAt_regularizedValue {ε : ℝ≥0} (hε : 0 < ε) (C : _root_.Matrix ι κ ℝ)
+    {a : ι → ℝ} {b : κ → ℝ} (ha : ∀ i, 0 < a i) (hb : ∀ j, 0 < b j) (ha1 : ∑ i, a i = 1)
+    (hb1 : ∑ j, b j = 1) {π : _root_.Matrix ι κ ℝ} (hπ : π ∈ _root_.Matrix.transportPolytope a b)
+    (hmin : Matrix.regularizedObjective h ε C a b π = Matrix.regularizedValue h ε C a b) :
+    HasGradientAt (fun D : _root_.Matrix ι κ ℝ ↦ Matrix.regularizedValue h ε D a b) π C := by
+  sorry
+
+end Gradient
+
+end Layer3
+
 end TauCetiRoadmap.RegularizedOptimalTransport
