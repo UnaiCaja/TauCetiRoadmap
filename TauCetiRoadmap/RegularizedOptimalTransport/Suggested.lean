@@ -1237,4 +1237,137 @@ theorem dynamicRegularizedTransportCost_klFun (R : Measure Ω) (e : Ω → X × 
 
 end Layer7
 
+/-! ## Layer 4, continued: the entropic case -/
+
+section EntropicSinkhorn
+
+variable {X Y : Type*} [MeasurableSpace X] [MeasurableSpace Y]
+
+/-- 4.3 For `klFun` and `ψ₀ = 0`, with `R = (μ ⊗ ν).withDensity (exp (-c/ε))` the Gibbs measure,
+`π_n` and `π'_n` are the half-steps of proportional fitting started from `R`:
+`π'_n = R.proportionalFitting μ ν (n + 1)` and
+`π_n = (R.proportionalFitting μ ν n).fitLaw Prod.fst μ`. -/
+theorem potentialPlan_klFun_eq_proportionalFitting {c : X × Y → ℝ} (hc : IsBoundedMeasurable c)
+    {ε : ℝ≥0} (hε : 0 < ε) {μ : Measure X} {ν : Measure Y} [IsProbabilityMeasure μ]
+    [IsProbabilityMeasure ν] (n : ℕ) :
+    potentialPlan klFun ε c μ ν (regularizedSinkhorn klFun ε c μ ν 0 n).1
+        (regularizedSinkhorn klFun ε c μ ν 0 (n + 1)).2 =
+      ((μ.prod ν).withDensity fun z ↦ ENNReal.ofReal (Real.exp (-c z / ε))).proportionalFitting μ ν
+        (n + 1) ∧
+    potentialPlan klFun ε c μ ν (regularizedSinkhorn klFun ε c μ ν 0 n).1
+        (regularizedSinkhorn klFun ε c μ ν 0 n).2 =
+      (((μ.prod ν).withDensity fun z ↦ ENNReal.ofReal (Real.exp (-c z / ε))).proportionalFitting μ ν
+        n).fitLaw Prod.fst μ := by
+  sorry
+
+end EntropicSinkhorn
+
+/-! ## Layer 1, continued: stability under varying data -/
+
+section Stability
+
+variable {X Y : Type*} [MeasurableSpace X] [MeasurableSpace Y]
+variable [TopologicalSpace X] [PolishSpace X] [BorelSpace X]
+  [TopologicalSpace Y] [PolishSpace Y] [BorelSpace Y]
+variable {h : ℝ → ℝ}
+variable (hconv : ConvexOn ℝ (Ici 0) h) (hcont : ContinuousOn h (Ici 0)) (h1 : h 1 = 0)
+  (hnn : ∀ t, 0 ≤ t → 0 ≤ h t) (hsl : Tendsto (fun t ↦ h t / t) atTop atTop)
+
+include hconv hcont h1 hnn hsl in
+/-- 1.4 The lower bound under the liminf hypothesis: if along every subsequence and weakly
+convergent couplings the cost is lower semicontinuous (the liminf hypothesis, written out), then
+`C_ε(μ, ν, P) ≤ liminf C_ε(μs n, νs n, Ps n)`. -/
+theorem regularizedTransportCost_le_liminf {c : X × Y → EReal} {ε : ℝ≥0}
+    {μs : ℕ → ProbabilityMeasure X} {νs : ℕ → ProbabilityMeasure Y} {μ : ProbabilityMeasure X}
+    {ν : ProbabilityMeasure Y} {Ps : ℕ → FiniteMeasure (X × Y)} {P : FiniteMeasure (X × Y)}
+    (hμ : Tendsto μs atTop (𝓝 μ)) (hν : Tendsto νs atTop (𝓝 ν)) (hP : Tendsto Ps atTop (𝓝 P))
+    (lbs : ∀ n, IntegrableSplitLowerBound c (μs n : Measure X) (νs n : Measure Y))
+    (lb : IntegrableSplitLowerBound c (μ : Measure X) (ν : Measure Y))
+    (hliminf : ∀ (k : ℕ → ℕ), StrictMono k → ∀ (πs : ℕ → ProbabilityMeasure (X × Y))
+      (hπs : ∀ j, IsCoupling (πs j : Measure (X × Y)) (μs (k j)) (νs (k j)))
+      (π : ProbabilityMeasure (X × Y)) (hπ : IsCoupling (π : Measure (X × Y)) μ ν),
+      Tendsto πs atTop (𝓝 π) →
+        planCostBddBelow (π : Measure (X × Y)) hπ lb ≤
+          liminf (fun j ↦ planCostBddBelow (πs j : Measure (X × Y)) (hπs j) (lbs (k j))) atTop) :
+    regularizedTransportCost h ε c μ ν (P : Measure (X × Y)) lb ≤
+      liminf (fun n ↦ regularizedTransportCost h ε c (μs n : Measure X) (νs n : Measure Y)
+        (Ps n : Measure (X × Y)) (lbs n)) atTop := by
+  sorry
+
+end Stability
+
+/-! ## Layer 6: quadratic regularization -/
+
+section Layer6
+
+variable {X Y : Type*} [MeasurableSpace X] [MeasurableSpace Y]
+variable [TopologicalSpace X] [PolishSpace X] [BorelSpace X]
+  [TopologicalSpace Y] [PolishSpace Y] [BorelSpace Y]
+variable {μ μ' : Measure X} {ν ν' : Measure Y} [IsProbabilityMeasure μ] [IsProbabilityMeasure μ']
+  [IsProbabilityMeasure ν] [IsProbabilityMeasure ν']
+  {c : X × Y → ℝ} {ε : ℝ≥0}
+  (hμμ' : μ ≪ μ') (hμ'μ : μ' ≪ μ) (hν : ν ≪ ν') (hν' : ν' ≪ ν)
+  (hdμ : MemLp (fun x ↦ (μ.rnDeriv μ' x).toReal) 2 μ')
+  (hdμinv : MemLp (fun x ↦ ((μ.rnDeriv μ' x).toReal)⁻¹) ⊤ μ')
+  (hdν : MemLp (fun y ↦ (ν.rnDeriv ν' y).toReal) 2 ν')
+  (hdνinv : MemLp (fun y ↦ ((ν.rnDeriv ν' y).toReal)⁻¹) ⊤ ν')
+  (hcm : Measurable c) (hc2 : MemLp c 2 (μ'.prod ν'))
+  (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν)
+  (hlb1 : Integrable lb.fst μ') (hlb2 : Integrable lb.snd ν')
+
+include hμμ' hμ'μ hν hν' hdμ hdμinv hdν hdνinv hcm hc2 hlb1 hlb2 in
+/-- 6.1 Weak duality: for `f ∈ L¹(μ)`, `g ∈ L¹(ν)` and every coupling `π`,
+`quadraticDualValue ε c μ ν μ' ν' f g ≤ ∫ c dπ + ε densityPenalty quadPenalty π (μ' ⊗ ν') + ε/2`. -/
+theorem quadraticDualValue_le_objective (hε : 0 < ε) {f : X → ℝ} {g : Y → ℝ}
+    (hf : Integrable f μ) (hg : Integrable g ν) {π : Measure (X × Y)} (hπ : IsCoupling π μ ν) :
+    quadraticDualValue ε c μ ν μ' ν' f g ≤
+      planCostBddBelow π hπ lb +
+        ((ε : ℝ) : EReal) * ((densityPenalty quadPenalty π (μ'.prod ν') : ℝ≥0∞) : EReal) +
+        ((ε / 2 : ℝ) : EReal) := by
+  sorry
+
+include hμμ' hμ'μ hν hν' hdμ hdμinv hdν hdνinv hcm hc2 hlb1 hlb2 in
+/-- 6.1 The identity with `regularizedDualValue quadPenalty` for bounded `f`, `g`, `c`: the
+`quadraticDualValue` at `(f, g)` is the `regularizedDualValue` at `(f - ε/2, g - ε/2)` plus `ε/2`,
+for the product reference `μ ⊗ ν`. -/
+theorem quadraticDualValue_eq_regularizedDualValue (hε : 0 < ε) (hcb : IsBoundedMeasurable c)
+    {f : X → ℝ} {g : Y → ℝ} (hf : IsBoundedMeasurable f) (hg : IsBoundedMeasurable g) :
+    quadraticDualValue ε c μ ν μ ν f g =
+      ((regularizedDualValue quadPenalty ε c μ ν (fun x ↦ f x - ε / 2) (fun y ↦ g y - ε / 2) +
+        ε / 2 : ℝ) : EReal) := by
+  sorry
+
+include hμμ' hμ'μ hν hν' hdμ hdμinv hdν hdνinv hcm hc2 hlb1 hlb2 in
+/-- 6.1 Strong duality (Nutz, Theorem 2.2, with the general `ε` of Remark 2.3):
+`C_ε + ε/2 = ⨆ (f, g), quadraticDualValue ε c μ ν μ' ν' f g` over `f ∈ L¹(μ)`, `g ∈ L¹(ν)`. -/
+theorem regularizedTransportCost_quad_eq_iSup (hε : 0 < ε) :
+    regularizedTransportCost quadPenalty ε (fun z ↦ (c z : EReal)) μ ν (μ'.prod ν') lb +
+        ((ε / 2 : ℝ) : EReal) =
+      ⨆ (f : X → ℝ) (_ : Integrable f μ) (g : Y → ℝ) (_ : Integrable g ν),
+        quadraticDualValue ε c μ ν μ' ν' f g := by
+  sorry
+
+include hμμ' hμ'μ hν hν' hdμ hdμinv hdν hdνinv hcm hc2 hlb1 hlb2 in
+/-- 6.1 Existence of measurable potentials attaining the dual supremum. -/
+theorem exists_quadratic_potentials (hε : 0 < ε) :
+    ∃ (f : X → ℝ) (g : Y → ℝ), Measurable f ∧ Measurable g ∧ Integrable f μ ∧ Integrable g ν ∧
+      quadraticDualValue ε c μ ν μ' ν' f g =
+        regularizedTransportCost quadPenalty ε (fun z ↦ (c z : EReal)) μ ν (μ'.prod ν') lb +
+          ((ε / 2 : ℝ) : EReal) := by
+  sorry
+
+include hμμ' hμ'μ hν hν' hdμ hdμinv hdν hdνinv hcm hc2 hlb1 hlb2 in
+/-- 6.1 For measurable `f`, `g` the following are equivalent: `(f ⊕ g - c)₊/ε` is the density of
+some coupling, and `(f, g)` satisfies the two marginal equations almost everywhere (Nutz,
+Theorem 2.2; the other equivalent conditions of the README are not restated). -/
+theorem marginal_equations_iff (hε : 0 < ε) {f : X → ℝ} {g : Y → ℝ} (hf : Measurable f)
+    (hg : Measurable g) :
+    (∃ π : Measure (X × Y), IsCoupling π μ ν ∧
+        π = (μ'.prod ν').withDensity fun z ↦ ENNReal.ofReal (max (f z.1 + g z.2 - c z) 0 / ε)) ↔
+      ((∀ᵐ x ∂μ', ∫ y, max (f x + g y - c (x, y)) 0 ∂ν' = ε * (μ.rnDeriv μ' x).toReal) ∧
+        ∀ᵐ y ∂ν', ∫ x, max (f x + g y - c (x, y)) 0 ∂μ' = ε * (ν.rnDeriv ν' y).toReal) := by
+  sorry
+
+end Layer6
+
 end TauCetiRoadmap.RegularizedOptimalTransport
