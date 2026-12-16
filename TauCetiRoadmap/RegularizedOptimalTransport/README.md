@@ -129,6 +129,15 @@ basic API it describes. Claims should take one section, or one definition with i
   above, so the supremum is a genuine one (§0.1); otherwise the value is junk and no theorem uses
   it. Only nonnegative `t` enter: this is not the conjugate of `h` on all of `ℝ`.
   `TauCeti.penaltyConjDeriv h = deriv (penaltyConj h)`, written `(h*)'`.
+* **The slope at zero** is
+  `TauCeti.penaltyDerivZero h = ⨅ t : Set.Ioi (0 : ℝ), (((h t − h 0) / t : ℝ) : EReal)`, in `EReal`,
+  written `h'(0)`: the infimum of the difference quotients of `h` at `0`. For a penalty function
+  the quotients are nondecreasing in `t`, so `h'(0)` is their limit as `t ↓ 0`, the right
+  derivative of `h` at `0`, with values in `[−∞, ∞)` (§0.1). It is defined directly because `0`
+  is a boundary point of `[0, ∞)`, where Mathlib's lemmas on one-sided derivatives of convex
+  functions do not apply, and because the value `−∞` occurs (`klFun`). An inequality `s ≤ h'(0)`
+  for real `s` means `(s : EReal) ≤ penaltyDerivZero h`, and `ε |h'(0)|` means
+  `(ε : EReal) * −penaltyDerivZero h`, which is `⊤` when `h'(0) = −∞`.
 * **The cost of a coupling** is Tau Ceti's
   `TauCeti.planCostBddBelow π hπ lb = (∫⁻ z, lb.residual z ∂π : EReal) + (∫ x, lb.fst x ∂μ : ℝ) + (∫ y, lb.snd y ∂ν : ℝ)`,
   for `hπ : IsCoupling π μ ν` and `lb : IntegrableSplitLowerBound c μ ν`, where
@@ -154,7 +163,8 @@ basic API it describes. Claims should take one section, or one definition with i
   `ψ : Y → ℝ` and a bounded measurable real cost `c : X × Y → ℝ`, is
   `TauCeti.regularizedDualValue h ε c μ ν φ ψ = kantorovichDualValue μ ν φ ψ − ε * ∫ z, penaltyConj h ((φ z.1 + ψ z.2 − c z) / ε) ∂(μ.prod ν)`.
   For `h = klFun` the conjugate is `s ↦ exp s − 1`, and for a nonnegative cost this is Tau Ceti's
-  `TauCeti.entropicDualValue` (§2.1). The dual constraint of OptimalTransport (`φ ⊕ ψ ≤ c`) has no
+  `TauCeti.entropicDualValue (ENNReal.ofReal ∘ c) ε μ ν φ ψ`, whose cost argument has values in
+  `ℝ≥0∞` (§2.1). The dual constraint of OptimalTransport (`φ ⊕ ψ ≤ c`) has no
   counterpart: the penalty replaces it.
 * **Potentials** are a pair `(φ, ψ)` attaining the dual supremum. Their gauge is
   `(φ + a, ψ − a)`, `a : ℝ`. "Unique potentials" means unique up to the gauge, `μ`- and
@@ -178,7 +188,9 @@ convex `h`, prove: the supremum defining `penaltyConj h s` is attained at a uniq
 `t*(s) ≥ 0`; `penaltyConj h` is differentiable on `ℝ` with `(h*)'(s) = t*(s)`; `(h*)'` is
 continuous, monotone, nonnegative, tends to `0` at `−∞` and to `∞` at `∞`, and `(h*)'(0) = 1`;
 equality holds in Fenchel–Young exactly when `t = (h*)'(s)`; and `(h*)'(s) = 0` exactly when
-`s ≤ h'(0)`, the right derivative of `h` at `0`, possibly `−∞`. If `h` is also differentiable on
+`s ≤ h'(0)` (Pinned conventions). Prove for `h'(0)`, for a penalty function `h`: the difference
+quotients `(h t − h 0)/t` are nondecreasing in `t > 0`; `h'(0)` is their limit as `t ↓ 0`; and
+when `h'(0) ≠ ⊥` it is the coercion of `derivWithin h (Set.Ioi 0) 0`. If `h` is also differentiable on
 `(0, ∞)`, prove that `(h*)'` is strictly increasing on `{s | 0 < (h*)'(s)}` and inverse there to
 the derivative of `h`. The proof is one-dimensional: for `s < s'` the maximizers satisfy
 `t*(s) ≤ t*(s')` by the two optimality inequalities, the maximizer depends continuously on `s` by
@@ -191,7 +203,7 @@ Define `TauCeti.quadPenalty` and `TauCeti.powPenalty p`, and prove that `klFun`,
 `InformationTheory.strictConvexOn_klFun`, `InformationTheory.continuous_klFun`,
 `InformationTheory.klFun_one`, `InformationTheory.klFun_nonneg` and
 `InformationTheory.hasDerivAt_klFun`. Prove their conjugates, the derivatives of the conjugates,
-and their right derivatives at `0`:
+and their slopes at `0`:
 
 * for `klFun`: `penaltyConj klFun s = exp s − 1`, `(h*)'(s) = exp s`, and `h'(0) = −∞`;
 * for `quadPenalty`: `penaltyConj quadPenalty s = s + s²/2` for `s ≥ −1` and `−1/2` for `s ≤ −1`,
@@ -251,9 +263,11 @@ for superlinear `h`, finite `P` and `K < ∞`, the densities `dπ/dP` of the mea
 
 ### 0.3 The variational formula, lower semicontinuity and images
 
-For finite measures `π`, `P` on a measurable space and superlinear `h`, prove
-`densityPenalty h π P = ⨆ g, ∫ g dπ − ∫ penaltyConj h ∘ g dP`, the supremum over bounded measurable
-`g` (Liero–Mielke–Savaré, Theorem 2.7, formula (2.44), p. 19: their entropy functional with
+For finite measures `π`, `P` on a measurable space and superlinear `h`, prove, in `ℝ≥0∞`,
+`densityPenalty h π P = ⨆ g, ENNReal.ofReal (∫ g dπ − ∫ penaltyConj h ∘ g dP)`, the supremum over
+bounded measurable `g`; the term of `g = 0` is `0`, so the truncation at `0` changes nothing, and
+this is the form of Tau Ceti's theorem for relative entropy named below (Liero–Mielke–Savaré,
+Theorem 2.7, formula (2.44), p. 19: their entropy functional with
 `F'_∞ = ∞` is `densityPenalty`, and their supremum over bounded Borel pairs with `ψ ≤ −h*(φ)`
 reduces to the displayed form by taking `ψ = −h*(φ)`). On a pseudo-metrizable space with its Borel
 σ-algebra, prove that the supremum may be taken over bounded continuous `g` (their Remark 2.8,
@@ -299,8 +313,9 @@ Prove for the cost of a coupling, Tau Ceti's `planCostBddBelow` (OptimalTranspor
 lemmas this roadmap uses. For couplings `π`, `π₁`, `π₂` of finite measures `μ`, `ν` and a lower
 bound `lb`: `∫ lb.fst dμ + ∫ lb.snd dν ≤ planCostBddBelow π hπ lb`; monotonicity in the cost; the
 affine identity
-`planCostBddBelow (t • π₁ + (1 − t) • π₂) _ lb = t * planCostBddBelow π₁ hπ₁ lb + (1 − t) * planCostBddBelow π₂ hπ₂ lb`
-for `0 ≤ t ≤ 1`; adding integrable split terms `a' ⊕ b'` to the cost adds `∫ a' dμ + ∫ b' dν`;
+`planCostBddBelow πₜ hπₜ lb = t * planCostBddBelow π₁ hπ₁ lb + (1 − t) * planCostBddBelow π₂ hπ₂ lb`
+for real `0 ≤ t ≤ 1` and the mixture `πₜ = ENNReal.ofReal t • π₁ + ENNReal.ofReal (1 − t) • π₂`,
+which is a coupling; adding integrable split terms `a' ⊕ b'` to the cost adds `∫ a' dμ + ∫ b' dν`;
 multiplying the cost by a real `λ > 0` multiplies it by `λ`; for a cost with values in `ℝ≥0∞` it
 is the coercion of `∫⁻ z, c z ∂π`; for a real cost integrable for `π` it is the coercion of the
 Bochner integral; and it is invariant under `Prod.swap` and under measurable equivalences of the
@@ -412,8 +427,9 @@ On Polish `X`, `Y`, let `μs n → μ` and `νs n → ν` in `ProbabilityMeasure
 * The *liminf hypothesis*: for every strictly increasing `k : ℕ → ℕ` and couplings `πs j` of
   `(μs (k j), νs (k j))` converging weakly to `π`,
   `planCostBddBelow π hπ lb ≤ liminf_j planCostBddBelow (πs j) (hπs j) (lbs (k j))`.
-  It is the field `le_liminf` of Tau Ceti's `TauCeti.IsCostLiminfStable`, for a fixed signed cost
-  and along subsequences.
+  It is stated directly, as a hypothesis of the theorems below. Its model is the field
+  `le_liminf` of Tau Ceti's `TauCeti.IsCostLiminfStable`, which cannot be used here: that
+  structure is for costs with values in `ℝ≥0∞`, along a filter, and has no lower bounds.
 * The *recovery hypothesis*: there are couplings `σs n` of `(μs n, νs n)` with
   `limsup_n (planCostBddBelow (σs n) (hσs n) (lbs n) + ε * densityPenalty h (σs n) (Ps n)) ≤ regularizedTransportCost h ε c μ ν P lb`.
 
@@ -471,11 +487,15 @@ Marino–Gerolin, Proposition 3.5, p. 7). The dual value can be negative, as the
 
 ### 2.2 The (c, ε, h)-transform
 
-For regular `h` and a bounded measurable `φ : X → ℝ`, define
-`TauCeti.regularizedTransform h ε c μ φ : Y → ℝ`, whose value at `y` is the unique `t` with
-`∫ (h*)'((φ x + t − c(x, y))/ε) dμ(x) = 1`, and the symmetric transform in the other variable.
-Prove: the left side is continuous and nondecreasing in `t`, strictly increasing where it is
-positive, with limits `0` and `∞`, so the root exists and is unique; the transform depends only on
+Define, for `φ : X → ℝ`,
+`TauCeti.regularizedTransform h ε c μ φ y = sInf {t : ℝ | 1 ≤ ∫ x, penaltyConjDeriv h ((φ x + t − c (x, y)) / ε) ∂μ}`,
+a function `Y → ℝ`: the least `t` at which `F_y(t) = ∫ (h*)'((φ x + t − c(x, y))/ε) dμ(x)` reaches
+`1`. The transform in the other variable, of `ψ : Y → ℝ`, is the same definition for the swapped
+cost, `regularizedTransform h ε (c ∘ Prod.swap) ν ψ : X → ℝ`; there is no second definition.
+
+For regular `h` and bounded measurable `φ`, prove: `F_y` is continuous and nondecreasing in `t`,
+strictly increasing where it is positive, with limits `0` and `∞`, so the equation `F_y(t) = 1`
+has a unique root and the transform at `y` is that root; the transform depends only on
 the `μ`-almost-everywhere class of `φ`; it is measurable and bounded, with oscillation at most `2M`
 (Di Marino–Gerolin, Lemma 3.1(i), p. 5); for fixed `φ` it is the unique maximizer of
 `ψ ↦ regularizedDualValue h ε c μ ν φ ψ` (their Lemma 3.2, p. 6); the measure
@@ -530,7 +550,7 @@ which this specializes.
 
 ### 2.4 Uniqueness and non-uniqueness of potentials
 
-For a regular `h`, the right derivative `h'(0)` of `h` at `0` lies in `[−∞, 0)`, as
+For a regular `h`, the slope `h'(0)` (Pinned conventions) lies in `[−∞, 0)`, as
 `h'(0) ≤ h(1) − h(0) = −h(0) < 0`; `(h*)'` vanishes exactly on `(−∞, h'(0)]`, is strictly
 increasing on `(h'(0), ∞)`, and `(h*)'(0) = 1` (§0.1). Write
 `Δ_X(c) = sup_{x, x'} sup_y |c(x, y) − c(x', y)|` and define `Δ_Y(c)` symmetrically; both are at
@@ -538,7 +558,8 @@ most `2M`. Prove, under the hypotheses of §2.3:
 
 1. *Full support.* If `ε |h'(0)| > 2 min {Δ_X(c), Δ_Y(c)}`, and in particular if `h'(0) = −∞`, the
    optimal coupling `π*` is equivalent to `μ ⊗ ν`, so
-   `φ ⊕ ψ = c + ε h'(dπ*/d(μ ⊗ ν))` holds `μ ⊗ ν`-almost everywhere, and the potentials are unique.
+   `φ ⊕ ψ = c + ε h'(dπ*/d(μ ⊗ ν))` holds `μ ⊗ ν`-almost everywhere, with `h'` the derivative of
+   `h` on `(0, ∞)`, and the potentials are unique.
    This covers `klFun` for every `ε`. The proof, for `Δ_X`: take `φ` to be everywhere the transform
    of `ψ`, so that `|φ(x) − φ(x')| ≤ Δ_X(c)` (§2.2); for `ν`-almost every `y` the equation
    `∫ (h*)'((φ ⊕ ψ − c)(x, y)/ε) dμ(x) = 1` forces the essential supremum over `x` of
@@ -632,18 +653,33 @@ and Tau Ceti's Fenchel–Rockafellar theorem.
 
 ### 3.1 The finite problem
 
-For finite types `X`, `Y` with the full σ-algebra, weights `a : X → ℝ≥0`, `b : Y → ℝ≥0` of total
-mass `1` with every entry positive, a real matrix `C`, `ε > 0` and a strictly convex superlinear
-penalty function `h`, define the finite program `TauCeti.Matrix.regularizedValue h ε C a b : ℝ`,
-the minimum of `∑_{i,j} C_{ij} π_{ij} + ε ∑_{i,j} a_i b_j h(π_{ij}/(a_i b_j))` over the
-transportation polytope `{π ≥ 0 : π 1 = a, πᵀ 1 = b}`. Prove that the minimum is attained at a
-unique `π*(C)`, since the objective is continuous (as `h` is) and strictly convex on the compact
-polytope. Prove the bridge: with `μ`, `ν` the measures of weights `a`, `b`, and `c` the cost
-`(i, j) ↦ C_{ij}` coerced to `EReal` with any lower bound `lb`, the value is
-`(regularizedTransportCost h ε c μ ν (μ.prod ν) lb).toReal`, and the measure of weights `π*(C)` is
-the optimal coupling. OptimalTransport §13.10 is the corresponding bridge for relative entropy.
+For finite types `X`, `Y` with measurable singletons, real weights `a : X → ℝ`, `b : Y → ℝ`, a
+real matrix `C`, `ε : ℝ≥0` and `h : ℝ → ℝ`, define the objective
+`TauCeti.Matrix.regularizedObjective h ε C a b π = ∑ i, ∑ j, C i j * π i j + ε * ∑ i, ∑ j, a i * b j * h (π i j / (a i * b j))`
+and the finite program
+`TauCeti.Matrix.regularizedValue h ε C a b = sInf (regularizedObjective h ε C a b '' Matrix.transportPolytope a b)`,
+a real number, over Tau Ceti's transportation polytope `{π ≥ 0 : π 1 = a, πᵀ 1 = b}`. The weights
+are real vectors, as in Tau Ceti's finite entropic theory (`Matrix.entropicTransportValue C ε a b`),
+and not vectors of `ℝ≥0`: positivity `0 < a i`, `0 < b j` and total mass `∑ i, a i = 1`,
+`∑ j, b j = 1` are hypotheses of the theorems, written "positive weights of mass `1`" below.
+Without them the value is junk and no theorem uses it.
 
-*Needs:* §0.2, §1.1; Mathlib `Finset.sum` and `Matrix`.
+For positive weights of mass `1`, `ε > 0` and a strictly convex superlinear penalty function `h`,
+prove that the infimum is a minimum, attained at a unique `π*(C)` in the polytope, since the
+objective is continuous (as `h` is) and strictly convex on the compact polytope. Prove the bridge:
+with `μ = ∑ i, ENNReal.ofReal (a i) • Measure.dirac i`, `ν` defined likewise from `b`, and `c` the
+cost `(i, j) ↦ C i j` coerced to `EReal` with any lower bound `lb`, the value is
+`(regularizedTransportCost h ε c μ ν (μ.prod ν) lb).toReal`, and the measure of weights `π*(C)` is
+the optimal coupling. Prove the bridge to the finite entropic theory: for positive weights of
+mass `1` and `π` in the polytope,
+`regularizedObjective klFun ε C a b π = Matrix.entropicTransportObjective C ε a b π`, so that
+`regularizedValue klFun ε C a b = Matrix.entropicTransportValue C ε a b`; the identity is
+termwise, `a b klFun(π/(a b)) = π log π − π log (a b) − π + a b`, and the last two terms sum to
+`0`. OptimalTransport §13.10 is the bridge between that finite theory and the measure-theoretic
+one for relative entropy.
+
+*Needs:* §0.2, §1.1; Mathlib `Finset.sum` and `Matrix`; Tau Ceti `Matrix.transportPolytope`,
+`Matrix.entropicTransportObjective` and `Matrix.entropicTransportValue`.
 
 ### 3.2 Sums `f ⊕ g` with a prescribed image on a bipartite graph
 
@@ -677,7 +713,7 @@ admissibility says `(f_i + g_j − C_{ij})/ε ≤ s₀`.
 
 ### 3.3 Potentials of the finite problem
 
-In the setting of §3.1 with regular `h`, deduce from §2.3, which applies because a finite discrete
+In the setting of §3.1 (positive weights of mass `1`, `ε > 0`) with regular `h`, deduce from §2.3, which applies because a finite discrete
 space is Polish and a finite cost is bounded: `π*(C)` is the unique `π` in the polytope for which
 there are real `f`, `g` with `π_{ij} = a_i b_j (h*)'((f_i + g_j − C_{ij})/ε)` for all `i`, `j`;
 and the pairs `(f, g)` with this property are exactly the maximizers of the finite dual
@@ -699,9 +735,11 @@ strongly active pairs.
 
 ### 3.4 Dependence on the cost
 
-In the setting of §3.1, with `h` strictly convex and superlinear (differentiability of `h` is not
-used), prove that `C ↦ regularizedValue h ε C a b` is concave and differentiable on the space of
-real matrices, with derivative `H ↦ ∑_{i,j} π*_{ij}(C) H_{ij}`. The proof is direct. The value is
+In the setting of §3.1 (positive weights of mass `1`, `ε > 0`), with `h` strictly convex and
+superlinear (differentiability of `h` is not used), prove that `C ↦ regularizedValue h ε C a b` is
+concave and differentiable on the space of real matrices, with derivative
+`H ↦ ∑_{i,j} π*_{ij}(C) H_{ij}`; that is, its gradient at `C` for the Frobenius inner product is
+`π*(C)`, the form of Tau Ceti's `Matrix.hasGradientAt_entropicTransportValue`. The proof is direct. The value is
 concave as a minimum of affine functions of `C`. The minimizer depends continuously on `C`, by
 uniqueness and compactness. Using `π*(C)` and `π*(C + H)` as competitors gives
 `⟨H, π*(C + H)⟩ ≤ V(C + H) − V(C) ≤ ⟨H, π*(C)⟩`, so the remainder is at most
@@ -811,30 +849,41 @@ Tau Ceti's `TauCeti.iInf_entropicTransportCost` and
 
 ### 5.2 Recovery of couplings and convergence of values
 
-In this section `P = μ ⊗ ν`. Two recovery hypotheses are used.
+In this section `P = μ ⊗ ν`. Define two recovery hypotheses, as `Prop`-valued definitions with
+the bodies given.
 
-* *Finite-penalty recovery:*
-  `∀ π (hπ : IsCoupling π μ ν), ∀ δ > 0, ∃ σ (hσ : IsCoupling σ μ ν), densityPenalty h σ (μ.prod ν) ≠ ∞ ∧ planCostBddBelow σ hσ lb ≤ planCostBddBelow π hπ lb + δ`.
-  It is the hypothesis of Tau Ceti's
-  `TauCeti.tendsto_entropicTransportCost_transportCost_of_forall_exists`, with `klDiv` replaced
-  by `densityPenalty h`.
-* *Weak recovery*, on pseudo-metrizable `X`, `Y` with their Borel σ-algebras: for every coupling
-  `π` there are couplings `σ_k`, `k ∈ ℕ`, with `densityPenalty h σ_k (μ.prod ν) ≠ ∞`, converging
-  weakly to `π`, with `limsup_k planCostBddBelow σ_k hσ_k lb ≤ planCostBddBelow π hπ lb`. It is
-  the field `exists_recovery` of Tau Ceti's `TauCeti.HasRecoveryPlans`, for fixed marginals and a
-  signed cost, with finite penalty required of the recovering plans.
+* *Finite-penalty recovery*, for measures `μ`, `ν`:
+  `TauCeti.FinitePenaltyRecovery h c μ ν lb` is
+  `∀ π (hπ : IsCoupling π μ ν), ∀ δ : ℝ, 0 < δ → ∃ σ (hσ : IsCoupling σ μ ν), densityPenalty h σ (μ.prod ν) ≠ ∞ ∧ planCostBddBelow σ hσ lb ≤ planCostBddBelow π hπ lb + δ`.
+  Its model is the hypothesis of Tau Ceti's
+  `TauCeti.tendsto_entropicTransportCost_transportCost_of_forall_exists`, which is the case of
+  relative entropy and of a cost with values in `ℝ≥0∞`.
+* *Weak recovery*, for `μ : ProbabilityMeasure X`, `ν : ProbabilityMeasure Y` on pseudo-metrizable
+  spaces with their Borel σ-algebras: `TauCeti.WeakRecovery h c μ ν lb` says that for every
+  `π : ProbabilityMeasure (X × Y)` coupling `μ` and `ν` there is a sequence
+  `σ : ℕ → ProbabilityMeasure (X × Y)` of couplings of `μ` and `ν` with
+  `densityPenalty h (σ k) (μ.prod ν) ≠ ∞` for every `k`, `Tendsto σ atTop (𝓝 π)`, and
+  `limsup_k planCostBddBelow (σ k) (hσ k) lb ≤ planCostBddBelow π hπ lb`.
+  Its model is the field `exists_recovery` of Tau Ceti's `TauCeti.HasRecoveryPlans`, which cannot
+  be used here: that structure is for costs with values in `ℝ≥0∞`, along a filter, and has
+  neither a lower bound nor the requirement of finite penalty.
 
 Prove that finite-penalty recovery holds exactly when `C_ε → C₀` as `ε ↓ 0`, by §5.1, and that
 weak recovery implies it.
 
 The tool is the block approximation (Carlier–Duval–Peyré–Schmitzer; invoked for general `h` by Di
-Marino–Gerolin on p. 14). For measurable maps `p : X → ι`, `q : Y → κ` to finite types and a
-coupling `π` of finite measures `μ`, `ν`, the block approximation is
+Marino–Gerolin on p. 14). For measurable maps `p : X → ι`, `q : Y → κ` to finite types with
+measurable singletons and a coupling `π` of finite measures `μ`, `ν`, the block approximation is
 `(μ.prod ν).fitLaw (Prod.map p q) (π.map (Prod.map p q))`: on each cell `p⁻¹(i) × q⁻¹(j)` it is
-`μ ⊗ ν` rescaled to the mass that `π` gives the cell. It is a coupling of `μ` and `ν` with the
-cell masses of `π` (Tau Ceti's `TauCeti.IsCoupling.isCoupling_fitLaw_prodMap`). Prove that its
-penalty is finite for every penalty function `h`, because its density with respect to `μ ⊗ ν`
-takes finitely many values; for relative entropy this is Tau Ceti's
+`μ ⊗ ν` rescaled to the mass that `π` gives the cell. Prove
+`π.map (Prod.map p q) ≪ (μ.prod ν).map (Prod.map p q)` for every coupling `π`: a cell of
+`μ ⊗ ν`-measure `0` has `μ`- or `ν`-measure `0` in one factor, so `π` does not charge it. This is
+the hypothesis of Tau Ceti's `TauCeti.IsCoupling.isCoupling_fitLaw_prodMap`, so the block
+approximation is a coupling of `μ` and `ν` with the cell masses of `π`, and no statement of this
+section carries an absolute-continuity hypothesis. Prove that its penalty is finite,
+`densityPenalty h _ (μ.prod ν) ≠ ∞`, for every function `h : ℝ → ℝ`, because its density with
+respect to `μ ⊗ ν` takes finitely many values; this needs no hypothesis on `h` and none of
+absolute continuity. For relative entropy these facts are Tau Ceti's
 `TauCeti.IsCoupling.exists_isCoupling_klDiv_ne_top_map_prodMap_eq`. On Polish spaces, prove that
 for every coupling `π` and every sequence `δ_k > 0` tending to `0` there are compact sets `K_k`,
 `L_k` with `μ(K_kᶜ) + ν(L_kᶜ) ≤ 1/k` and measurable maps `p_k`, `q_k` to finite types such that
@@ -885,7 +934,7 @@ and a cost with values in `ℝ≥0∞` this is Tau Ceti's
 recovery (§5.2), prove that for every sequence `ε_n ↓ 0` the functionals
 `π ↦ planCostBddBelow π hπ lb + ε_n * densityPenalty h π (μ.prod ν)` on the compact space
 `Coupling μ ν` Γ-converge to `π ↦ planCostBddBelow π hπ lb`, in the sense of Tau Ceti's
-`TauCeti.TendstoGamma`: the lower bound is the lower semicontinuity of the cost, and a recovery
+`TauCeti.TendstoGamma`, which is stated for sequences of functionals: the lower bound is the lower semicontinuity of the cost, and a recovery
 sequence for `π` is `σ_{k(n)}` with `k(n) → ∞` slowly enough that
 `ε_n densityPenalty h σ_{k(n)} (μ.prod ν) → 0`. Convergence of the values alone does not give
 Γ-convergence (Check). Di Marino–Gerolin's Proposition 3.8 (p. 7, the sentence after its item (b),
@@ -963,15 +1012,19 @@ On couplings, `(ε/2) ‖dπ/dP‖²_{L²(P)} = ε densityPenalty quadPenalty π
 probability measures, so Nutz's value `inf_π ∫ c dπ + (ε/2) ‖dπ/dP‖²` is `C_ε + ε/2`, with the
 same optimal coupling. The dual value, for `f` and `g` integrable for `μ` and `ν`, is
 `TauCeti.quadraticDualValue ε c μ ν μ̃ ν̃ f g = (∫ f dμ + ∫ g dν : EReal) − (1/(2ε)) * ∫⁻ z, ENNReal.ofReal ((f z.1 + g z.2 − c z)₊²) ∂P`,
-in Nutz's normalization. For bounded `f`, `g`, `c` it is `regularizedDualValue quadPenalty` at
-`(f − ε/2, g − ε/2)`, plus `ε/2`: potentials in Nutz's normalization are the potentials of §2.1
-shifted by `ε/2` each.
+in Nutz's normalization. When `(μ̃, ν̃) = (μ, ν)`, for bounded `f`, `g`, `c` it is
+`regularizedDualValue quadPenalty ε c μ ν (f − ε/2) (g − ε/2) + ε/2`, because
+`ε h*((u − ε)/ε) = u₊²/(2ε) − ε/2` for `h = quadPenalty`: potentials in Nutz's normalization are
+then the potentials of §2.1 shifted by `ε/2` each. For another reference there is no such
+identity: `regularizedDualValue` integrates the conjugate against `μ ⊗ ν`, and
+`quadraticDualValue` against `μ̃ ⊗ ν̃`.
 
 ### 6.1 Projection and duality for square-integrable costs
 
 Define `TauCeti.quadraticDualValue` (above) and prove: invariance under the gauge
 `(f + a, g − a)`; dependence only on the almost-everywhere classes of `f` and `g`; the identity
-with `regularizedDualValue quadPenalty` for bounded `f`, `g`, `c` stated above; and weak duality,
+with `regularizedDualValue quadPenalty` stated above, for bounded `f`, `g`, `c` and
+`(μ̃, ν̃) = (μ, ν)`; and weak duality,
 `quadraticDualValue ε c μ ν μ̃ ν̃ f g ≤ planCostBddBelow π hπ lb + ε * densityPenalty quadPenalty π P + ε/2`
 for every coupling `π`, by Young's inequality `s t ≤ s₊²/(2ε) + ε t²/2` for `t ≥ 0`.
 
@@ -1126,8 +1179,8 @@ the library lacks: its elementary algebra (§1.1) and its lower semicontinuity w
 semicontinuity of the split terms (§1.3). The definitions stay OptimalTransport's.
 
 OptimalTransport owns couplings, transport costs, the signed cost of a coupling (its §1.1),
-Kantorovich duality, Γ-convergence and, in its Layer 13, everything specific to relative entropy: the Gibbs-measure identity and the static
-Schrödinger problem, the exponential form and integrability of Schrödinger potentials, Sinkhorn
+Kantorovich duality, Γ-convergence and, in its Layer 13, everything specific to relative
+entropy: the Gibbs-measure identity and the static Schrödinger problem, the exponential form and integrability of Schrödinger potentials, Sinkhorn
 divergences and their positivity, entropic barycenters, iterative proportional fitting with its
 Pythagorean identities, matrix scaling and Hilbert's projective metric, and Brownian Schrödinger
 bridges with Schilder's principle. The general theorems here specialize to `klFun` through the
@@ -1161,8 +1214,10 @@ algorithms; and quantum transport.
   `InformationTheory.hasDerivAt_klFun` (`Mathlib/InformationTheory/KullbackLeibler/KLFun.lean`).
 * `MeasureTheory.Measure.rnDeriv`, `MeasureTheory.Measure.withDensity`, `MeasureTheory.Measure.map`,
   `MeasureTheory.Measure.prod`.
-* `ConvexOn`, `StrictConvexOn`, `rightDeriv` and `ConvexOn.monotoneOn_rightDeriv`
-  (`Mathlib/Analysis/Convex/Deriv.lean`).
+* `ConvexOn`, `StrictConvexOn`, the right derivative `derivWithin f (Set.Ioi x) x`, and
+  `ConvexOn.monotoneOn_rightDeriv` (`Mathlib/Analysis/Convex/Deriv.lean`), which is for interior
+  points; the slope `h'(0)` at the boundary point `0` is defined in this roadmap (Pinned
+  conventions).
 * `MeasureTheory.FiniteMeasure` and `MeasureTheory.ProbabilityMeasure` with the topology of weak
   convergence, `BoundedContinuousFunction`, `MeasureTheory.IsTightMeasureSet` and Prokhorov's
   theorem `isCompact_closure_of_isTightMeasureSet` (`Mathlib/MeasureTheory/Measure/Prokhorov.lean`),
@@ -1202,8 +1257,6 @@ algorithms; and quantum transport.
 * `TauCeti/MeasureTheory/OptimalTransport/Duality/Basic.lean`: `TauCeti.kantorovichDualValue`.
 * `TauCeti/MeasureTheory/OptimalTransport/Compactness.lean`:
   `TauCeti.isCompact_setOfPred_isCoupling_of_polishSpace`.
-* `TauCeti/MeasureTheory/OptimalTransport/Stability.lean`: `TauCeti.IsCostLiminfStable` and
-  `TauCeti.HasRecoveryPlans`, the forms of the hypotheses of §§1.4 and 5.2.
 * `TauCeti/MeasureTheory/Measure/LowerSemicontinuousLintegral.lean`:
   `TauCeti.lowerSemicontinuous_lintegral_probabilityMeasure` and
   `TauCeti.le_liminf_lintegral_of_tendsto_probabilityMeasure`.
@@ -1223,6 +1276,10 @@ algorithms; and quantum transport.
 * `TauCeti/MeasureTheory/OptimalTransport/Entropic/Dynamic.lean`: `TauCeti.dynamicSchroedingerValue`,
   `TauCeti.dynamicSchroedingerValue_eq_schroedingerValue`.
 * `TauCeti/InformationTheory/KullbackLeibler/Projection.lean`: `MeasureTheory.Measure.fitLaw`.
+* `TauCeti/Data/Matrix/EntropicTransport.lean`: `Matrix.entropicTransportObjective`,
+  `Matrix.entropicTransportValue` and `Matrix.hasGradientAt_entropicTransportValue`, for real
+  weights `a : ι → ℝ`, `b : κ → ℝ` and a real `ε`, with Tau Ceti's `Matrix.transportPolytope a b`:
+  the finite entropic theory whose conventions §3.1 follows.
 * `TauCeti/MeasureTheory/OptimalTransport/ProportionalFitting.lean`:
   `MeasureTheory.Measure.proportionalFittingStep` and `MeasureTheory.Measure.proportionalFitting`.
 * `TauCeti/InformationTheory/KullbackLeibler/Variational.lean`:
@@ -1246,7 +1303,11 @@ algorithms; and quantum transport.
   cost interface and its entropic layer: `TauCeti.entropicTransportCost`,
   `TauCeti.entropicDualValue`, entropic duality, the zero-temperature limit, proportional fitting
   and the dynamic Schrödinger value. Each entropic declaration is a specialization target or a
-  model for a general one here; none is restated.
+  model for a general one here; none is restated. Its stability hypotheses
+  `TauCeti.IsCostLiminfStable` and `TauCeti.HasRecoveryPlans`
+  (`TauCeti/MeasureTheory/OptimalTransport/Stability.lean`) are for costs with values in `ℝ≥0∞`
+  along a filter; §§1.4 and 5.2 state their analogues for a signed cost directly and do not
+  instantiate them.
 * **Tau Ceti's convex analysis** implements the Legendre–Fenchel conjugate
   `TauCeti.fenchelConjugate` and, for real-valued strictly convex superlinear functions on a whole
   finite-dimensional space, differentiability of their Legendre transform
