@@ -2,13 +2,16 @@
 
 **Summary.** Regularized optimal transport replaces the Kantorovich problem by
 `inf_π ∫ c dπ + ε ∫ h(dπ/dP) dP` over couplings `π` of two probability measures `μ` and `ν` that are
-absolutely continuous with respect to a reference measure `P` on `X × Y` (usually `μ ⊗ ν`), where
-`ε > 0` and `h : [0, ∞) → [0, ∞)` is convex, continuous and superlinear (`h(t)/t → ∞`) with
-`h(1) = 0`. The cost `c` may change sign and may take the value `+∞`: it is required only to be
+absolutely continuous with respect to a reference probability measure `P` on `X × Y` (usually
+`μ ⊗ ν`), where `ε > 0` and `h : [0, ∞) → ℝ` is convex, continuous and superlinear
+(`h(t)/t → ∞`) with `h(1) = 0`. No sign condition is imposed on `h`: the penalty
+`∫ h(dπ/dP) dP` is nonnegative by Jensen's inequality, because `π` and `P` are probability
+measures. The cost `c` may change sign and may take the value `+∞`: it is required only to be
 bounded below by `a(x) + b(y)` with `a ∈ L¹(μ)` and `b ∈ L¹(ν)`, which covers `c(x, y) = −x · y`
 for marginals of finite second moment.
-Relative entropy, `h(t) = t log t − t + 1`, gives entropic transport; the quadratic function
-`h(t) = (t − 1)²/2` gives quadratically regularized transport, whose optimal couplings are sparse;
+Relative entropy, `h(t) = t log t − t + 1` or equally `h(t) = t log t`, gives entropic transport;
+the quadratic function `h(t) = (t − 1)²/2` gives quadratically regularized transport, whose
+optimal couplings are sparse;
 the power functions `h(t) = (t^p − 1 − p(t − 1))/(p(p − 1))`, `p > 1`, give `L^p` (Tsallis)
 regularization. This roadmap develops the theory that holds for every such `h`, with the
 hypotheses on `h` that each theorem actually uses.
@@ -16,14 +19,14 @@ hypotheses on `h` that each theorem actually uses.
 The headline theorems are these.
 
 - *Existence and uniqueness.* On Polish spaces, for a lower semicontinuous cost bounded below by
-  integrable split terms and any finite Borel reference `P`, an optimal coupling exists. If `h` is
+  integrable split terms and any Borel probability reference `P`, an optimal coupling exists. If `h` is
   strictly convex and the value is finite, it is unique.
 - *Duality.* On Polish spaces, with `P = μ ⊗ ν`, a bounded measurable cost, `ε > 0` and `h`
   strictly convex and differentiable on `(0, ∞)`, the regularized cost equals
   `sup_{f, g} ∫ f dμ + ∫ g dν − ε ∫ h*((f ⊕ g − c)/ε) d(μ ⊗ ν)`, with `h*` the convex conjugate of
   `h`. The supremum is attained by bounded potentials, and the optimal coupling has density
   `(h*)'((f ⊕ g − c)/ε)` with respect to `μ ⊗ ν`. The potentials are unique up to one additive
-  constant when `ε |h'(0)|` exceeds twice the oscillation of the cost in one variable, in
+  constant when `ε (h'(1) − h'(0))` exceeds twice the oscillation of the cost in one variable, in
   particular when `h'(0) = −∞`, and when the cost is continuous and one marginal has connected
   support; but not in general: for quadratic regularization of a two-point problem they form a
   nondegenerate interval.
@@ -71,8 +74,11 @@ basic API it describes. Claims should take one section, or one definition with i
 
 ### The generality contract
 
-1. **The reference measure is explicit.** The regularized cost takes a finite measure `P` on
-   `X × Y` as an argument. Results that need `P = μ ⊗ ν` say so. For relative entropy, replacing
+1. **All measures are probability measures, and the reference is explicit.** The marginals `μ`,
+   `ν`, the couplings `π` and the reference `P` are probability measures in every definition and
+   theorem, as are the measures of Layers 0 and 7; measures of other masses are outside the
+   roadmap (Scope and ownership). The regularized cost takes the reference `P`, a probability
+   measure on `X × Y`, as an argument. Results that need `P = μ ⊗ ν` say so. For relative entropy, replacing
    `μ ⊗ ν` by another product reference `μ̃ ⊗ ν̃` with `μ ∼ μ̃`, `ν ∼ ν̃`, `klDiv μ μ̃ < ∞` and
    `klDiv ν ν̃ < ∞` does not change the optimal coupling; for other `h` it does (Check of §1.1), so
    no theorem here identifies two references.
@@ -101,29 +107,43 @@ basic API it describes. Claims should take one section, or one definition with i
    Measurability or semicontinuity of the cost is a hypothesis of the theorems that use it.
    Duality (Layer 2) is stated for bounded measurable real costs, and Layer 6 for real costs in
    `L²(P)`.
-5. **Topology enters theorem by theorem.** Definitions and Layer 0's variational formula over
-   bounded measurable functions need only measurable spaces. Lower semicontinuity uses the weak
-   topology on finite measures of a pseudo-metrizable space with its Borel σ-algebra; existence
-   and duality use Polish spaces; §2.5 uses compact metric spaces.
+5. **Polish spaces are the most general topological setting.** No theorem needs anything beyond
+   a Polish space with its Borel σ-algebra (`[TopologicalSpace X] [PolishSpace X]
+   [MeasurableSpace X] [BorelSpace X]`): lower semicontinuity, the weak topology on measures,
+   existence, stability, duality, the Sinkhorn algorithm, the small-regularization limit and
+   quadratic regularization are stated on Polish spaces. Results whose proofs use no topology are
+   stated without it, which includes the Polish case: the definitions, the variational formula
+   over bounded measurable functions, uniqueness of the optimal coupling, the elementary
+   properties of the value, finite-penalty recovery by partition cells, and the path-space
+   reduction. The compact metric spaces of §2.5 and the finite types of Layer 3 are Polish. On
+   Polish factors the Borel σ-algebra of `X × Y` is the product σ-algebra, so the weak topology on
+   `ProbabilityMeasure (X × Y)` is available with no further condition.
 
 ### Pinned conventions
 
 * **Penalty functions** are functions `h : ℝ → ℝ`, as Mathlib's `InformationTheory.klFun` is. A
-  *penalty function* satisfies `ConvexOn ℝ (Set.Ici 0) h`, `ContinuousOn h (Set.Ici 0)`, `h 1 = 0`
-  and `0 ≤ h t` for `0 ≤ t`; it is *superlinear* when `Tendsto (fun t ↦ h t / t) atTop atTop`. Only
-  the values on `[0, ∞)` matter. Continuity is a condition only at `0`, since a convex function is
+  *penalty function* satisfies `ConvexOn ℝ (Set.Ici 0) h`, `ContinuousOn h (Set.Ici 0)` and
+  `h 1 = 0`; it is *superlinear* when `Tendsto (fun t ↦ h t / t) atTop atTop`. Only the values on
+  `[0, ∞)` matter. No sign condition is imposed: `t log t` is a penalty function, and it is
+  negative on `(0, 1)`. Continuity is a condition only at `0`, since a convex function is
   continuous on `(0, ∞)`; without it `h` can jump up at `0` (for instance `h 0 = 5` above the limit
   `1` of `(t − 1)²` at `0⁺`), and then `h` is not lower semicontinuous and the penalty functional
   of §0.2 is not lower semicontinuous either.
-  A convex `h₀` with `h₀ 1 = 0` that takes negative values, such as `t log t`, is normalized to
-  `h₀ − a(t − 1)` with `a` a subgradient of `h₀` at `1`, which does not change the penalty of a
-  coupling when `P` is a probability measure (§0.2).
+* **A subgradient of `h` at `1`** is a real `a` with `a * (t − 1) ≤ h t` for all `t ≥ 0`. A penalty
+  function has one, because `1` is an interior point of `[0, ∞)`. The subgradients form a compact
+  interval, which is `{h'(1)}` when `h` is differentiable at `1`, and which contains `0` exactly
+  when `h ≥ 0` on `[0, ∞)`.
 * **The penalty functional** is
-  `TauCeti.densityPenalty h π P = if π ≪ P then ∫⁻ z, ENNReal.ofReal (h (π.rnDeriv P z).toReal) ∂P else ∞`
-  in `ℝ≥0∞`, for measures `π` (penalized) and `P` (reference). It has the shape of Mathlib's
-  `InformationTheory.klDiv_eq_lintegral_klFun`, and its argument order is that of `klDiv π P`.
-  For superlinear `h` it is the `f`-divergence of `h`; the roadmap uses no general `f`-divergence
-  theory.
+  `TauCeti.densityPenalty h π P = if π ≪ P then ∫⁻ z, ENNReal.ofReal (h (π.rnDeriv P z).toReal) ∂P − ∫⁻ z, ENNReal.ofReal (−h (π.rnDeriv P z).toReal) ∂P else ∞`
+  in `ℝ≥0∞`, for probability measures `π` (penalized) and `P` (reference): the integral of the
+  positive part of `h(dπ/dP)` minus the integral of its negative part, with the truncated
+  subtraction of `ℝ≥0∞`. For probability measures and a penalty function the second integral is
+  finite and at most the first, by Jensen's inequality (§0.2), so the subtraction is exact and
+  the value is `∫ h(dπ/dP) dP ∈ [0, ∞]`. For `h ≥ 0` the second integral is `0` and the formula
+  has the shape of Mathlib's `InformationTheory.klDiv_eq_lintegral_klFun`. The argument order is
+  that of `klDiv π P`. For measures that are not probability measures the value is junk and no
+  theorem uses it. For superlinear `h` it is the `f`-divergence of `h`; the roadmap uses no
+  general `f`-divergence theory.
 * **The conjugate** is `TauCeti.penaltyConj h s = ⨆ t : Set.Ici (0 : ℝ), s * t − h t`, written
   `h*(s) = sup_{t ≥ 0} (s t − h t)`, a real supremum. For superlinear `h` the family is bounded
   above, so the supremum is a genuine one (§0.1); otherwise the value is junk and no theorem uses
@@ -136,8 +156,9 @@ basic API it describes. Claims should take one section, or one definition with i
   derivative of `h` at `0`, with values in `[−∞, ∞)` (§0.1). It is defined directly because `0`
   is a boundary point of `[0, ∞)`, where Mathlib's lemmas on one-sided derivatives of convex
   functions do not apply, and because the value `−∞` occurs (`klFun`). An inequality `s ≤ h'(0)`
-  for real `s` means `(s : EReal) ≤ penaltyDerivZero h`, and `ε |h'(0)|` means
-  `(ε : EReal) * −penaltyDerivZero h`, which is `⊤` when `h'(0) = −∞`.
+  for real `s` means `(s : EReal) ≤ penaltyDerivZero h`, and `ε (h'(1) − h'(0))`, for `h`
+  differentiable at `1`, means `(ε : EReal) * (((deriv h 1 : ℝ) : EReal) − penaltyDerivZero h)`,
+  which is `⊤` when `h'(0) = −∞`.
 * **The cost of a coupling** is Tau Ceti's
   `TauCeti.planCostBddBelow π hπ lb = (∫⁻ z, lb.residual z ∂π : EReal) + (∫ x, lb.fst x ∂μ : ℝ) + (∫ y, lb.snd y ∂ν : ℝ)`,
   for `hπ : IsCoupling π μ ν` and `lb : IntegrableSplitLowerBound c μ ν`, where
@@ -147,7 +168,9 @@ basic API it describes. Claims should take one section, or one definition with i
 * **The regularized cost** is
   `TauCeti.regularizedTransportCost h ε c μ ν P lb = ⨅ (π : Measure (X × Y)) (hπ : IsCoupling π μ ν), planCostBddBelow π hπ lb + ε * densityPenalty h π P`
   in `EReal`, with `ε : ℝ≥0`, `c : X × Y → EReal`, `P : Measure (X × Y)`, and the penalty coerced
-  from `ℝ≥0∞`. Its arguments are ordered as those of Tau Ceti's
+  from `ℝ≥0∞`. The product `ε * densityPenalty h π P` is taken in `ℝ≥0∞` and coerced, so `ε`
+  reaches `EReal` through `ℝ≥0∞`; every `(ε : EReal)` in this README, as in `ε (h'(1) − h'(0))`, means that
+  coercion, so that simp lemmas meet one normal form. Its arguments are ordered as those of Tau Ceti's
   `TauCeti.entropicTransportCost c ε μ ν`, with the penalty function first, and the reference and
   the lower bound last, as in `TauCeti.transportCostBddBelow c μ ν lb`. It is `⊤` when there is no
   coupling. At `ε = 0` the last term is `0` (`0 * ⊤ = 0` in `EReal`) and the value is
@@ -172,7 +195,8 @@ basic API it describes. Claims should take one section, or one definition with i
 * **The named penalty functions** are Mathlib's `InformationTheory.klFun` (`t log t − t + 1`),
   `TauCeti.quadPenalty` (`(t − 1)²/2`) and `TauCeti.powPenalty p` for `1 < p`
   (`(t^p − 1 − p(t − 1))/(p(p − 1))` with the real power on `[0, ∞)`;
-  `powPenalty 2 = quadPenalty` there). Layer 6 uses Nutz's normalization `t²/2`, which differs
+  `powPenalty 2 = quadPenalty` there). All three are nonnegative on `[0, ∞)`, so `0` is a
+  subgradient of each at `1`. Layer 6 uses Nutz's normalization `t²/2`, which differs
   from `quadPenalty` by an affine term and gives the same optimal couplings (Layer 6).
 
 ## Layer 0: penalty functions and the penalty functional
@@ -181,12 +205,16 @@ basic API it describes. Claims should take one section, or one definition with i
 
 For a superlinear penalty function `h`, prove: the family `t ↦ s t − h t` on `[0, ∞)` is bounded
 above, and the supremum defining `penaltyConj h s` is attained, as `s t − h t → −∞` when `t → ∞` and
-`h` is continuous; `penaltyConj h` is convex, monotone and continuous; `penaltyConj h 0 = 0`;
-`penaltyConj h s ≥ s` and `penaltyConj h s ≥ −h 0`; and the Fenchel–Young inequality
+`h` is continuous; `penaltyConj h` is convex, monotone and continuous; `penaltyConj h s ≥ s` and
+`penaltyConj h s ≥ −h 0`; `penaltyConj h s = s` exactly when `s` is a subgradient of `h` at `1`
+(Pinned conventions), so that `penaltyConj h 0 = 0` when `h ≥ 0` on `[0, ∞)`; and the
+Fenchel–Young inequality
 `s t ≤ h t + penaltyConj h s` for `t ≥ 0`, which is the definition of the supremum. For strictly
 convex `h`, prove: the supremum defining `penaltyConj h s` is attained at a unique
 `t*(s) ≥ 0`; `penaltyConj h` is differentiable on `ℝ` with `(h*)'(s) = t*(s)`; `(h*)'` is
-continuous, monotone, nonnegative, tends to `0` at `−∞` and to `∞` at `∞`, and `(h*)'(0) = 1`;
+continuous, monotone, nonnegative, tends to `0` at `−∞` and to `∞` at `∞`, and `(h*)'(s) = 1`
+exactly when `s` is a subgradient of `h` at `1`, so that `(h*)'(h'(1)) = 1` when `h` is
+differentiable at `1`;
 equality holds in Fenchel–Young exactly when `t = (h*)'(s)`; and `(h*)'(s) = 0` exactly when
 `s ≤ h'(0)` (Pinned conventions). Prove for `h'(0)`, for a penalty function `h`: the difference
 quotients `(h t − h 0)/t` are nondecreasing in `t > 0`; `h'(0)` is their limit as `t ↓ 0`; and
@@ -201,8 +229,9 @@ quotients of `penaltyConj h` at `s` are squeezed between `t*(s)` and `t*(s + δ)
 Define `TauCeti.quadPenalty` and `TauCeti.powPenalty p`, and prove that `klFun`, `quadPenalty` and
 `powPenalty p` are regular penalty functions; for `klFun` all but superlinearity are Mathlib's
 `InformationTheory.strictConvexOn_klFun`, `InformationTheory.continuous_klFun`,
-`InformationTheory.klFun_one`, `InformationTheory.klFun_nonneg` and
-`InformationTheory.hasDerivAt_klFun`. Prove their conjugates, the derivatives of the conjugates,
+`InformationTheory.klFun_one` and `InformationTheory.hasDerivAt_klFun`. Prove that all three are
+nonnegative on `[0, ∞)`, which for `klFun` is Mathlib's `InformationTheory.klFun_nonneg`. Prove
+their conjugates, the derivatives of the conjugates,
 and their slopes at `0`:
 
 * for `klFun`: `penaltyConj klFun s = exp s − 1`, `(h*)'(s) = exp s`, and `h'(0) = −∞`;
@@ -229,24 +258,34 @@ and their slopes at `0`:
   `ρ_n = 2(1 − 1/n) 1_{[0,1/2]} + (2/n) 1_{(1/2,1]}` converge in `L¹(P)` to `ρ = 2 · 1_{[0,1/2]}`, while
   `∫ h(ρ_n) dP = (1 − 2/n)²/2 + (1 − 2/n)²/2 → 1` and `∫ h(ρ) dP = h(2)/2 + h(0)/2 = 3`: the
   integral functional is not lower semicontinuous.
+* `t log t` is a regular penalty function that is negative on `(0, 1)`. It is `klFun` plus
+  `t − 1`; its conjugate is `s ↦ exp (s − 1)`, with derivative `exp (s − 1)`; and its subgradient
+  at `1` is `1`, where the conjugate is `exp 0 = 1` and its derivative is `1`.
+* For `p > 1`, `(t^p − 1)/(p − 1)` is a regular penalty function that is negative on `[0, 1)`. It
+  is `p · powPenalty p` plus `(p/(p − 1))(t − 1)`; its conjugate is
+  `((p − 1) s₊/p)^(p/(p − 1)) + 1/(p − 1)`, with derivative `((p − 1) s₊/p)^(1/(p − 1))`; and its
+  subgradient at `1` is `p/(p − 1)`, where the conjugate is `p/(p − 1)` and its derivative is `1`.
 
 ### 0.2 The penalty functional
 
 Define `TauCeti.densityPenalty h π P` (Pinned conventions) for measures on an arbitrary measurable
-space. For finite `π` and `P`, prove: `densityPenalty h P P = 0`; the value `∞` when `π` is not
-absolutely continuous with respect to `P`; monotonicity in `h`, additivity in `h`, and
-homogeneity under multiplication of `h` by a nonnegative constant; for `h t > 0` for `t ≠ 1`,
+space. In this section `π` and `P` are probability measures and `h` is a penalty function. Prove
+Jensen's inequality in the form the definition needs: for `π ≪ P` with density `ρ = dπ/dP` and a
+subgradient `a` of `h` at `1`, `h(ρ) ≥ a(ρ − 1)` pointwise and `∫ (ρ − 1) dP = 0`, so the negative
+part of `h(ρ)` is `P`-integrable and
+`∫⁻ z, ENNReal.ofReal (−h (ρ z)) ∂P ≤ ∫⁻ z, ENNReal.ofReal (h (ρ z)) ∂P`. Deduce that the penalty is
+finite exactly when `π ≪ P` and `h(dπ/dP)` is `P`-integrable, that then
+`densityPenalty h π P = ENNReal.ofReal (∫ h(dπ/dP) dP)` with `0 ≤ ∫ h(dπ/dP) dP`, and that it is
+`∞` when `π` is not absolutely continuous with respect to `P`. Prove: `densityPenalty h P P = 0`;
+monotonicity in `h`, additivity in `h`, and homogeneity under multiplication of `h` by a
+nonnegative constant, among penalty functions; for strictly convex `h`,
 `densityPenalty h π P = 0 ↔ π = P`; and, for strictly convex `h`, strict convexity of
-`π ↦ densityPenalty h π P` on the convex set of finite measures at which it is finite. Prove the
-normalization lemma: if `h₀ : ℝ → ℝ` is convex and continuous on `[0, ∞)` with `h₀ 1 = 0` and `a`
-is a subgradient of `h₀` at `1`, then `h₀ − a(· − 1)` is a penalty function, and for `π ≪ P` with
-`h₀ (dπ/dP)` `P`-integrable its penalty is finite with
-`(densityPenalty (h₀ − a(· − 1)) π P).toReal = ∫ h₀(dπ/dP) dP − a(π univ − P univ)`. Prove the
-bridge `densityPenalty klFun π P = klDiv π P` for finite `π`, `P`. Prove uniform integrability:
-for superlinear `h`, finite `P` and `K < ∞`, the densities `dπ/dP` of the measures with
+`π ↦ densityPenalty h π P` on the convex set of probability measures at which it is finite. Prove
+the bridge `densityPenalty klFun π P = klDiv π P`. Prove uniform integrability: for superlinear
+`h` and `K < ∞`, the densities `dπ/dP` of the probability measures with
 `densityPenalty h π P ≤ K` are uniformly integrable with respect to `P`, since
-`∫_{ρ > R} ρ dP ≤ K sup_{t > R} t / h t` for large `R` (de la Vallée-Poussin's criterion; used in
-§5.4).
+`∫_{ρ > R} ρ dP ≤ (K + h*(0)) sup_{t > R} t / h t` for large `R`, where
+`h*(0) = −min_{t ≥ 0} h(t) ≥ 0` (de la Vallée-Poussin's criterion; used in §5.4).
 
 *Needs:* §0.1; Mathlib `MeasureTheory.Measure.rnDeriv`, `MeasureTheory.Measure.AbsolutelyContinuous`,
 `MeasureTheory.UnifIntegrable` and `InformationTheory.klDiv_eq_lintegral_klFun`.
@@ -257,38 +296,46 @@ for superlinear `h`, finite `P` and `K < ∞`, the densities `dπ/dP` of the mea
   `densityPenalty quadPenalty π P = 1/2`, half the chi-squared divergence `1`.
 * For `π = δ₀` and `P = δ₁` both penalties are `∞`, since `π` is not absolutely continuous with
   respect to `P`.
-* For `π = 2 • P` with `P` a probability measure, `densityPenalty klFun π P = 2 log 2 − 1`, Mathlib's
-  `klDiv` with its mass correction; `t log t` would give `2 log 2`, and it is not a penalty function,
-  being negative at `1/2`.
+* For probability measures `π ≪ P`, `t log t` and `klFun` give the same penalty, `klDiv π P`: they
+  differ by `t − 1`, and `∫ (dπ/dP − 1) dP = 0`. For `P` uniform on `{0, 1}` and
+  `π = (3δ₀ + δ₁)/4` the density is `3/2` at `0` and `1/2` at `1`, where `t log t` is
+  `(3/2) log (3/2) > 0` and `−(1/2) log 2 < 0`; the two integrals of the definition are
+  `(3/4) log (3/2)` and `(1/4) log 2`, and the penalty is `(3/4) log 3 − log 2 > 0`.
 
 ### 0.3 The variational formula, lower semicontinuity and images
 
-For finite measures `π`, `P` on a measurable space and superlinear `h`, prove, in `ℝ≥0∞`,
+For probability measures `π`, `P` on a measurable space and superlinear `h`, prove, in `ℝ≥0∞`,
 `densityPenalty h π P = ⨆ g, ENNReal.ofReal (∫ g dπ − ∫ penaltyConj h ∘ g dP)`, the supremum over
-bounded measurable `g`; the term of `g = 0` is `0`, so the truncation at `0` changes nothing, and
+bounded measurable `g`; the term of a constant `g = a`, with `a` a subgradient of `h` at `1`, is
+`a − h*(a) = 0` (§0.1), so the truncation at `0` changes nothing, and
 this is the form of Tau Ceti's theorem for relative entropy named below (Liero–Mielke–Savaré,
 Theorem 2.7, formula (2.44), p. 19: their entropy functional with
 `F'_∞ = ∞` is `densityPenalty`, and their supremum over bounded Borel pairs with `ψ ≤ −h*(φ)`
-reduces to the displayed form by taking `ψ = −h*(φ)`). On a pseudo-metrizable space with its Borel
+reduces to the displayed form by taking `ψ = −h*(φ)`; their entropy functions are nonnegative,
+and in the proof a penalty function that takes negative values is reduced to that case by
+subtracting `a(t − 1)`, which for probability measures changes neither side of the formula). On a Polish space with its Borel
 σ-algebra, prove that the supremum may be taken over bounded continuous `g` (their Remark 2.8,
-p. 19). Deduce joint convexity of `(π, P) ↦ densityPenalty h π P`, and joint lower semicontinuity
-for the weak topology on pairs of finite measures (their Corollary 2.9, p. 21), with the
-specialization to pairs of probability measures. The relative-entropy cases are Tau Ceti's
+p. 19, for completely regular spaces, which include Polish ones). Deduce joint convexity of
+`(π, P) ↦ densityPenalty h π P` on pairs of probability measures, and, on a Polish space, joint
+lower semicontinuity for the weak topology on `ProbabilityMeasure Ω × ProbabilityMeasure Ω`
+(their Corollary 2.9, p. 21, which is for pairs of finite measures). The relative-entropy cases are Tau Ceti's
 `TauCeti.klDiv_eq_iSup_boundedContinuousFunction_integral_sub_integral_exp_sub_one` and
 `TauCeti.lowerSemicontinuous_klDiv_probabilityMeasure`, which these theorems specialize.
 
-For a measurable map `T` and finite `π`, `P`, prove
+For a measurable map `T` and probability measures `π`, `P`, prove
 `densityPenalty h (π.map T) (P.map T) ≤ densityPenalty h π P`, since the supremum for the images
 runs over the test functions `g ∘ T`; and prove equality when `π ≪ P` with `dπ/dP = ρ ∘ T`
 `P`-almost everywhere for a measurable `ρ`, in which case `π.map T = (P.map T).withDensity ρ`
 (Hernández–Tangpi, Lemma A.2, p. 22).
 
-*Needs:* §§0.1–0.2; Mathlib `MeasureTheory.FiniteMeasure` with its weak topology,
+*Needs:* §§0.1–0.2; Mathlib `MeasureTheory.ProbabilityMeasure` with its weak topology,
 `BoundedContinuousFunction`, `MeasureTheory.Measure.map` and `MeasureTheory.Measure.withDensity`.
 
 **Checks.**
 
 * For `klFun` the formula is `sup ∫ g dπ − ∫ (exp g − 1) dP`, the form of the Tau Ceti theorem above.
+* For `t log t` the formula is `sup ∫ g dπ − ∫ exp (g − 1) dP`, which is the previous supremum
+  after replacing `g` by `g + 1`, as `∫ (g + 1) dπ = ∫ g dπ + 1`.
 * `δ_{1/n} → δ₀` weakly while `densityPenalty klFun δ_{1/n} δ₀ = ∞` for every `n` and the limit is
   `0`: lower semicontinuity is only an inequality.
 
@@ -296,7 +343,8 @@ runs over the test functions `g ∘ T`; and prove equality when `π ≪ P` with 
 
 The three named penalty functions with their conjugates; the penalty of a Dirac mass against the
 uniform law on two points; the reduction of the variational formula to the formula for relative
-entropy.
+entropy; the penalty function `t log t`, which changes sign and gives the same penalties as
+`klFun`.
 
 ### Dependencies
 
@@ -307,10 +355,11 @@ entropy.
 ### 1.1 The regularized transport cost
 
 Define `TauCeti.regularizedTransportCost h ε c μ ν P lb` and the structure
-`TauCeti.IsRegularizedOptimal h ε c π μ ν P lb` (Pinned conventions).
+`TauCeti.IsRegularizedOptimal h ε c π μ ν P lb` (Pinned conventions). Throughout, `μ`, `ν`, the
+couplings and `P` are probability measures (Conventions, item 1).
 
 Prove for the cost of a coupling, Tau Ceti's `planCostBddBelow` (OptimalTransport §1.1), the
-lemmas this roadmap uses. For couplings `π`, `π₁`, `π₂` of finite measures `μ`, `ν` and a lower
+lemmas this roadmap uses. For couplings `π`, `π₁`, `π₂` of `μ`, `ν` and a lower
 bound `lb`: `∫ lb.fst dμ + ∫ lb.snd dν ≤ planCostBddBelow π hπ lb`; monotonicity in the cost; the
 affine identity
 `planCostBddBelow πₜ hπₜ lb = t * planCostBddBelow π₁ hπ₁ lb + (1 − t) * planCostBddBelow π₂ hπ₂ lb`
@@ -330,13 +379,13 @@ in `h`; the value at `ε = 0` is `C₀ = transportCostBddBelow c μ ν lb`, and
 `C₀ ≤ regularizedTransportCost h ε c μ ν P lb`; the value is at least
 `∫ lb.fst dμ + ∫ lb.snd dν`; adding integrable split terms `a' ⊕ b'` to the cost adds
 `∫ a' dμ + ∫ b' dν` to the value and does not change the optimal couplings; for a real `λ > 0`,
-the cost `z ↦ λ * c z` and the parameter `λ ε` give `λ` times the value; for probability `μ`, `ν`
-and `P = μ.prod ν`, the value is at most the cost of `μ.prod ν`, and for `c ≡ 0` it is `0` and
+the cost `z ↦ λ * c z` and the parameter `λ ε` give `λ` times the value; for
+`P = μ.prod ν`, the value is at most the cost of `μ.prod ν`, and for `c ≡ 0` it is `0` and
 the product coupling is optimal; symmetry under swapping the factors, with `P` mapped by
 `Prod.swap`; invariance under measurable equivalences of the factors with `P` transported; and
 the exact value for a Dirac marginal, where the only coupling is a product. Prove the bridges for
 a cost `c : X × Y → ℝ≥0∞`, coerced to `EReal`: the value is the coercion of
-`⨅ π, ⨅ (_ : IsCoupling π μ ν), ∫⁻ z, c z ∂π + ε * densityPenalty h π P`, and for finite `μ`, `ν`
+`⨅ π, ⨅ (_ : IsCoupling π μ ν), ∫⁻ z, c z ∂π + ε * densityPenalty h π P`, and
 the value for `klFun` and `P = μ.prod ν` is the coercion of `entropicTransportCost c ε μ ν`, from
 §0.2's identification of `densityPenalty klFun` with `klDiv`. For `ε > 0`, prove that the value is
 less than `⊤` exactly when some coupling has finite cost and finite penalty.
@@ -373,12 +422,12 @@ is `TauCeti.IsOptimalCoupling`.
   is `(1 − 2λ)δ_{(0,0)} + λδ_{(0,1)} + λδ_{(1,0)}`, which charges no mass at `(1, 1)` and is not
   `μ ⊗ ν` (Nutz, Example A.1, p. 33); the value is `ε (3/2 − 8λ + 12λ²)`, which is positive. For
   `klFun` and any product reference equivalent to `μ ⊗ ν` the optimizer is `μ ⊗ ν`.
-* For `c ≡ 0`, probability `μ`, `ν` and `P = μ ⊗ ν`, the value is `0` for every `h` and `ε`,
+* For `c ≡ 0` and `P = μ ⊗ ν`, the value is `0` for every `h` and `ε`,
   attained by `μ ⊗ ν`. For another reference it need not be `0`, by the previous Check.
 
 ### 1.2 Uniqueness of the optimal coupling
 
-Let `h` be a strictly convex superlinear penalty function, `P` a finite measure, `μ`, `ν` finite
+Let `h` be a strictly convex superlinear penalty function, `P`, `μ`, `ν` probability
 measures on arbitrary measurable spaces, `c` a cost with a lower bound `lb`, and `ε > 0`. Prove
 that when `regularizedTransportCost h ε c μ ν P lb < ⊤`, at most one coupling is optimal. The
 proof: an optimal coupling has finite cost and finite penalty (§1.1); on such couplings the cost
@@ -388,7 +437,7 @@ is affine (§1.1) and the penalty strictly convex (§0.2).
 
 ### 1.3 Existence on Polish spaces
 
-Let `X`, `Y` be Polish with their Borel σ-algebras, `μ`, `ν` probability measures, `P` a finite
+Let `X`, `Y` be Polish with their Borel σ-algebras, `μ`, `ν` probability measures, `P` a probability
 measure on `X × Y`, `c : X × Y → EReal` lower semicontinuous with a lower bound `lb`, `ε : ℝ≥0`
 and `h` a superlinear penalty function.
 
@@ -416,12 +465,12 @@ state the cases they use.
 
 * On `ℝ^d × ℝ^d` with marginals of finite second moment, `c(x, y) = −x · y` is continuous with the
   continuous lower bound `lb.fst = −|x|²/2`, `lb.snd = −|y|²/2`, so an optimal coupling exists for
-  every finite reference.
+  every reference.
 
 ### 1.4 Stability under varying data
 
 On Polish `X`, `Y`, let `μs n → μ` and `νs n → ν` in `ProbabilityMeasure`, `Ps n → P` in
-`FiniteMeasure (X × Y)`, and `ε` fixed. Let `c` be a cost with lower bounds `lbs n` for
+`ProbabilityMeasure (X × Y)`, and `ε` fixed. Let `c` be a cost with lower bounds `lbs n` for
 `(μs n, νs n)` and `lb` for `(μ, ν)`. Two hypotheses are stated explicitly.
 
 * The *liminf hypothesis*: for every strictly increasing `k : ℕ → ℕ` and couplings `πs j` of
@@ -466,7 +515,10 @@ probability measures, `P = μ ⊗ ν`, `ε > 0`, and the cost `c : X × Y → �
 `|c| ≤ M` for a real constant `M`. In the primal problem the cost is coerced to `EReal`, with any
 lower bound `lb`, for instance the constants `lb.fst = −M`, `lb.snd = 0`; the primal value
 `regularizedTransportCost h ε (fun z ↦ (c z : EReal)) μ ν (μ.prod ν) lb` is written `C_ε`, and the
-cost of a coupling is the Bochner integral of `c` (§1.1).
+cost of a coupling is the Bochner integral of `c` (§1.1). Di Marino–Gerolin assume
+`h(1) = h'(1) = 0`, which makes `h` nonnegative. Their statements are cited below for a
+regular `h` with any value of `h'(1)`: replacing `h` by `h − h'(1)(t − 1)` changes neither the
+primal problem nor its optimal coupling, and shifts `φ ⊕ ψ` by the constant `ε h'(1)`.
 
 ### 2.1 The dual value and weak duality
 
@@ -500,8 +552,8 @@ the `μ`-almost-everywhere class of `φ`; it is measurable and bounded, with osc
 (Di Marino–Gerolin, Lemma 3.1(i), p. 5); for fixed `φ` it is the unique maximizer of
 `ψ ↦ regularizedDualValue h ε c μ ν φ ψ` (their Lemma 3.2, p. 6); the measure
 `(μ ⊗ ν).withDensity ((h*)' ∘ ((φ ⊕ ψ − c)/ε))` with `ψ` the transform of `φ` has second marginal
-`ν`; any pair can be replaced by a pair of transforms with at least the same dual value and sup
-norms at most `2M` (their Lemma 3.3, p. 6); the transform is `L`-Lipschitz in `y` when `c` is
+`ν`; any pair can be replaced by a pair of transforms with at least the same dual value and with
+`φ − ε h'(1)/2` and `ψ − ε h'(1)/2` bounded by `2M` (their Lemma 3.3, p. 6); the transform is `L`-Lipschitz in `y` when `c` is
 `L`-Lipschitz in `y` uniformly in `x`, and more generally
 `|ψ(y) − ψ(y')| ≤ sup_x |c(x, y) − c(x, y')|` for a transform `ψ` (their Lemma 3.1(ii)); it is
 continuous when `c` is continuous; the transform is a `1`-Lipschitz compact operator from
@@ -535,8 +587,9 @@ the dual value equals the regularized cost (Di Marino–Gerolin, Theorem 3.4, p.
 existence of a maximizer, and Theorem 3.6, p. 7; Bayraktar–Eckstein–Zhang, Lemmas 2.1 and 2.3,
 pp. 7–8, and Yang–Zhang, Proposition 3, p. 5, under their dual-regularity condition, which §2.4
 discusses). The existence proof uses the compactness of the transform. Given a maximizing sequence,
-apply the improvement of §2.2 twice: the new pairs `(φ_n, ψ_n)` are transforms of pairs bounded by
-`2M`, so they lie in a precompact subset of `L¹(μ) × L¹(ν)` and are themselves bounded by `2M`. A
+apply the improvement of §2.2 twice: the new pairs `(φ_n, ψ_n)` are transforms of uniformly
+bounded pairs, so they lie in a precompact subset of `L¹(μ) × L¹(ν)` and are themselves uniformly
+bounded. A
 subsequence converges almost everywhere, and the dual value is continuous under bounded
 almost-everywhere convergence, by dominated convergence, so the limit is a maximizer. Di
 Marino–Gerolin argue instead by weak-* compactness in `L^∞` and weak lower semicontinuity of
@@ -550,21 +603,23 @@ which this specializes.
 
 ### 2.4 Uniqueness and non-uniqueness of potentials
 
-For a regular `h`, the slope `h'(0)` (Pinned conventions) lies in `[−∞, 0)`, as
-`h'(0) ≤ h(1) − h(0) = −h(0) < 0`; `(h*)'` vanishes exactly on `(−∞, h'(0)]`, is strictly
-increasing on `(h'(0), ∞)`, and `(h*)'(0) = 1` (§0.1). Write
+A regular `h` is differentiable at `1`, and `h'(1)` is its subgradient at `1`. The slope `h'(0)`
+(Pinned conventions) lies in `[−∞, h'(1))`, as `h'(0) ≤ h(1) − h(0) < h'(1)` by strict convexity;
+`(h*)'` vanishes exactly on `(−∞, h'(0)]`, is strictly increasing on `(h'(0), ∞)`, and
+`(h*)'(h'(1)) = 1` (§0.1). Write
 `Δ_X(c) = sup_{x, x'} sup_y |c(x, y) − c(x', y)|` and define `Δ_Y(c)` symmetrically; both are at
 most `2M`. Prove, under the hypotheses of §2.3:
 
-1. *Full support.* If `ε |h'(0)| > 2 min {Δ_X(c), Δ_Y(c)}`, and in particular if `h'(0) = −∞`, the
+1. *Full support.* If `ε (h'(1) − h'(0)) > 2 min {Δ_X(c), Δ_Y(c)}`, and in particular if
+   `h'(0) = −∞`, the
    optimal coupling `π*` is equivalent to `μ ⊗ ν`, so
    `φ ⊕ ψ = c + ε h'(dπ*/d(μ ⊗ ν))` holds `μ ⊗ ν`-almost everywhere, with `h'` the derivative of
    `h` on `(0, ∞)`, and the potentials are unique.
    This covers `klFun` for every `ε`. The proof, for `Δ_X`: take `φ` to be everywhere the transform
    of `ψ`, so that `|φ(x) − φ(x')| ≤ Δ_X(c)` (§2.2); for `ν`-almost every `y` the equation
    `∫ (h*)'((φ ⊕ ψ − c)(x, y)/ε) dμ(x) = 1` forces the essential supremum over `x` of
-   `(φ ⊕ ψ − c)(x, y)` to be at least `0`, since `(h*)' < 1` on `(−∞, 0)`; hence
-   `(φ ⊕ ψ − c)(x, y) ≥ −2Δ_X(c) > ε h'(0)` for every `x`, and the density is positive.
+   `(φ ⊕ ψ − c)(x, y)` to be at least `ε h'(1)`, since `(h*)' < 1` on `(−∞, h'(1))`; hence
+   `(φ ⊕ ψ − c)(x, y) ≥ ε h'(1) − 2Δ_X(c) > ε h'(0)` for every `x`, and the density is positive.
 2. *Connected support.* If `c` is continuous and the support of `μ` or of `ν` is connected, the
    potentials are unique. The proof: the transforms are continuous (§2.2), so every pair of
    potentials has a continuous version satisfying both marginal equations at every point; for two
@@ -577,7 +632,7 @@ Item 1 is Yang–Zhang's Proposition 17 (p. 14), with their Proposition 16 (p. 1
 and item 2 is their Theorem 14 (p. 12). They assume *dual regularity* (their Definition 1, p. 4;
 Bayraktar–Eckstein–Zhang, Definition 2.2, p. 7): `h*` is `C¹`, strictly convex on `[t₀ − δ, ∞)`
 with `(h*)'(t₀) = 1`, and `(h*)'(t) ≥ t` for large `t`. For regular `h` the first two conditions
-hold with `t₀ = 0` and any `δ < |h'(0)|`, and their proofs use nothing else; the growth condition,
+hold with `t₀ = h'(1)` and any `δ < h'(1) − h'(0)`, and their proofs use nothing else; the growth condition,
 which fails for `powPenalty p` with `p > 2`, serves their existence theory, which §2.3 replaces.
 Dual regularity is therefore not defined here.
 
@@ -593,7 +648,7 @@ the family of all potentials is §3.3.
   `α + (ε − α) = ε`, and the off-diagonal entries need `max (1 + (φ_i + ψ_j − 1)/ε) 0 = 0`. The dual
   value of each is `ε/2`, the primal value. With `ε = 3/10`, `(α, β) = (0, 1/2)` violates the
   bound, and its density puts mass `1/12` off the diagonal.
-* In the same example `Δ_X(c) = Δ_Y(c) = 1` and `h'(0) = −1`, so item 1 gives full support and
+* In the same example `Δ_X(c) = Δ_Y(c) = 1`, `h'(0) = −1` and `h'(1) = 0`, so item 1 gives full support and
   unique potentials for `ε > 2`. The optimal coupling has full support exactly for `ε > 1/2`: the
   condition of item 1 is sufficient, not necessary.
 * For `klFun` the same problem has unique potentials for every `ε`, as `(h*)' = exp` is positive.
@@ -602,13 +657,14 @@ the family of all potentials is §3.3.
 
 ### 2.5 General product references on compact sets
 
-Let `Ω₁`, `Ω₂` be compact metric spaces, `λ₁`, `λ₂` finite Borel measures with supports `Ω₁` and
+Let `Ω₁`, `Ω₂` be compact metric spaces, `λ₁`, `λ₂` Borel probability measures with supports `Ω₁` and
 `Ω₂`, `c` continuous on `Ω₁ × Ω₂`, `ε > 0`, `h` a superlinear penalty function, and `μ_i ≪ λ_i`
 probability measures with `∫ h(dμ_i/dλ_i) dλ_i < ∞`. Prove Lorenz–Mahler's Theorem 3.1 (p. 8) with
 `P = λ₁ ⊗ λ₂`: the regularized cost of the coerced cost equals
 `sup_{α_i ∈ C(Ω_i)} ∫ α₁ dμ₁ + ∫ α₂ dμ₂ − ε ∫ h*((α₁ ⊕ α₂ − c)/ε) d(λ₁ ⊗ λ₂)`, and the primal
-problem has a minimizer when this value is finite. The source takes compact subsets of `ℝⁿ`; its
-proof uses only compactness. The integrability hypothesis of the source on the conjugate holds
+problem has a minimizer when this value is finite. The source takes compact subsets of `ℝⁿ` and
+finite measures `λ_i`; its proof uses only compactness, and here the `λ_i` are probability
+measures (Conventions, item 1). The integrability hypothesis of the source on the conjugate holds
 automatically here, as `c` is bounded and `h*` is finite and continuous. The supremum over
 continuous functions is not claimed to be attained (their Remark 3.3, p. 9).
 
@@ -618,9 +674,10 @@ The proof is Fenchel–Rockafellar duality in `C(Ω₁) × C(Ω₂)`, for
 continuous linear functional `ℓ` on `C(Ω₁ × Ω₂)`, and three facts identify the dual problem with
 the regularized transport problem. The conjugate `G*(ℓ)` is `∞` unless `ℓ` is positive, because
 `h*` is nondecreasing and so `G(−t u) ≤ G(0)` for `u ≥ 0` and `t ≥ 0`. A positive `ℓ` is
-integration against a finite measure `π`, by the Riesz–Markov–Kakutani theorem. And
-`G*(π) = ∫ c dπ + ε densityPenalty h π (λ₁ ⊗ λ₂)`, by the variational formula over continuous
-functions (§0.3). The conjugate of `F` forces the marginals of `π` to be `μ₁` and `μ₂`.
+integration against a finite measure `π`, by the Riesz–Markov–Kakutani theorem. The conjugate
+of `F` forces the marginals of `π` to be `μ₁` and `μ₂`, so that `π` is a probability measure. And
+for such `π`, `G*(π) = ∫ c dπ + ε densityPenalty h π (λ₁ ⊗ λ₂)`, by the variational formula over
+continuous functions (§0.3).
 
 For the powers, on compact subsets of `ℝⁿ` as in the source, with the regularizer
 `(1/p) ∫ (dπ/dλ)^p dλ` with weight `γ`, `p > 1` and `dμ_i/dλ_i ∈ L^p(λ_i)` bounded below by a
@@ -653,8 +710,8 @@ and Tau Ceti's Fenchel–Rockafellar theorem.
 
 ### 3.1 The finite problem
 
-For finite types `X`, `Y` with measurable singletons, real weights `a : X → ℝ`, `b : Y → ℝ`, a
-real matrix `C`, `ε : ℝ≥0` and `h : ℝ → ℝ`, define the objective
+For finite types `X`, `Y`, real weights `a : X → ℝ`, `b : Y → ℝ`, a real matrix `C`, `ε : ℝ≥0`
+and `h : ℝ → ℝ`, define the objective
 `TauCeti.Matrix.regularizedObjective h ε C a b π = ∑ i, ∑ j, C i j * π i j + ε * ∑ i, ∑ j, a i * b j * h (π i j / (a i * b j))`
 and the finite program
 `TauCeti.Matrix.regularizedValue h ε C a b = sInf (regularizedObjective h ε C a b '' Matrix.transportPolytope a b)`,
@@ -664,6 +721,7 @@ and not vectors of `ℝ≥0`: positivity `0 < a i`, `0 < b j` and total mass `�
 `∑ j, b j = 1` are hypotheses of the theorems, written "positive weights of mass `1`" below.
 Without them the value is junk and no theorem uses it.
 
+The theorems below take `X`, `Y` with measurable singletons, which the definitions do not need.
 For positive weights of mass `1`, `ε > 0` and a strictly convex superlinear penalty function `h`,
 prove that the infimum is a minimum, attained at a unique `π*(C)` in the polytope, since the
 objective is continuous (as `h` is) and strictly convex on the compact polytope. Prove the bridge:
@@ -671,8 +729,9 @@ with `μ = ∑ i, ENNReal.ofReal (a i) • Measure.dirac i`, `ν` defined likewi
 cost `(i, j) ↦ C i j` coerced to `EReal` with any lower bound `lb`, the value is
 `(regularizedTransportCost h ε c μ ν (μ.prod ν) lb).toReal`, and the measure of weights `π*(C)` is
 the optimal coupling. Prove the bridge to the finite entropic theory: for positive weights of
-mass `1` and `π` in the polytope,
-`regularizedObjective klFun ε C a b π = Matrix.entropicTransportObjective C ε a b π`, so that
+mass `1`, every `ε` (including `0`) and `π` in the polytope,
+`regularizedObjective klFun ε C a b π = Matrix.entropicTransportObjective C ε a b π`, with `ε`
+coerced to `ℝ` on the right, so that
 `regularizedValue klFun ε C a b = Matrix.entropicTransportValue C ε a b`; the identity is
 termwise, `a b klFun(π/(a b)) = π log π − π log (a b) − π + a b`, and the last two terms sum to
 `0`. OptimalTransport §13.10 is the bridge between that finite theory and the measure-theoretic
@@ -776,8 +835,8 @@ obtained from a bounded measurable `ψ₀` by `φ_n = ` the transform of `ψ_n` 
 `(μ ⊗ ν).withDensity ((h*)' ∘ ((φ ⊕ ψ − c)/ε))` of the pair `(φ_n, ψ_n)` and `π'_n` for that of
 `(φ_n, ψ_{n+1})`. Prove that `π_n` has first marginal `μ` and `π'_n` has second marginal `ν`,
 exactly; that the dual values are nondecreasing along
-`(φ_0, ψ_0), (φ_0, ψ_1), (φ_1, ψ_1), (φ_1, ψ_2), …`; and that every pair after `(φ_0, ψ_0)` is
-bounded by `2M` after normalization by the gauge.
+`(φ_0, ψ_0), (φ_0, ψ_1), (φ_1, ψ_1), (φ_1, ψ_2), …`; and that every pair after `(φ_0, ψ_0)` can be
+normalized by the gauge so that `φ − ε h'(1)/2` and `ψ − ε h'(1)/2` are bounded by `2M`.
 
 *Needs:* §2.1, §2.2.
 
@@ -823,7 +882,7 @@ The soft and quadratic transforms on two points; the coincidence with proportion
 ## Layer 5: the small-regularization limit
 
 In this layer `h` is a superlinear penalty function, `μ` and `ν` are probability measures, `c` is
-a cost with a lower bound `lb`, and `P` is a finite measure on `X × Y`. Write
+a cost with a lower bound `lb`, and `P` is a probability measure on `X × Y`. Write
 `C_ε = regularizedTransportCost h ε c μ ν P lb` and `C₀ = transportCostBddBelow c μ ν lb`, its
 value at `ε = 0` (§1.1). An *optimal plan* is a coupling of cost `C₀`.
 
@@ -858,8 +917,8 @@ the bodies given.
   Its model is the hypothesis of Tau Ceti's
   `TauCeti.tendsto_entropicTransportCost_transportCost_of_forall_exists`, which is the case of
   relative entropy and of a cost with values in `ℝ≥0∞`.
-* *Weak recovery*, for `μ : ProbabilityMeasure X`, `ν : ProbabilityMeasure Y` on pseudo-metrizable
-  spaces with their Borel σ-algebras: `TauCeti.WeakRecovery h c μ ν lb` says that for every
+* *Weak recovery*, for `μ : ProbabilityMeasure X`, `ν : ProbabilityMeasure Y` on Polish spaces
+  with their Borel σ-algebras (Conventions, item 5). `TauCeti.WeakRecovery h c μ ν lb` says that for every
   `π : ProbabilityMeasure (X × Y)` coupling `μ` and `ν` there is a sequence
   `σ : ℕ → ProbabilityMeasure (X × Y)` of couplings of `μ` and `ν` with
   `densityPenalty h (σ k) (μ.prod ν) ≠ ∞` for every `k`, `Tendsto σ atTop (𝓝 π)`, and
@@ -873,7 +932,7 @@ weak recovery implies it.
 
 The tool is the block approximation (Carlier–Duval–Peyré–Schmitzer; invoked for general `h` by Di
 Marino–Gerolin on p. 14). For measurable maps `p : X → ι`, `q : Y → κ` to finite types with
-measurable singletons and a coupling `π` of finite measures `μ`, `ν`, the block approximation is
+measurable singletons and a coupling `π` of `μ`, `ν`, the block approximation is
 `(μ.prod ν).fitLaw (Prod.map p q) (π.map (Prod.map p q))`: on each cell `p⁻¹(i) × q⁻¹(j)` it is
 `μ ⊗ ν` rescaled to the mass that `π` gives the cell. Prove
 `π.map (Prod.map p q) ≪ (μ.prod ν).map (Prod.map p q)` for every coupling `π`: a cell of
@@ -1090,8 +1149,8 @@ optimal coupling, and §3.2 describes them.
 
 ### 7.1 Reduction to the static problem
 
-Let `Ω` be a measurable space, `e : Ω → X × Y` measurable, `R` a finite measure on `Ω`, `ε > 0`,
-`h` a superlinear penalty function, `μ`, `ν` finite measures and `c` a cost with a lower bound
+Let `Ω` be a measurable space, `e : Ω → X × Y` measurable, `R` a probability measure on `Ω`, `ε > 0`,
+`h` a superlinear penalty function, `μ`, `ν` probability measures and `c` a cost with a lower bound
 `lb`. Define
 `TauCeti.dynamicRegularizedTransportCost h ε c R e μ ν lb = ⨅ (Q : Measure Ω) (hQ : IsCoupling (Q.map e) μ ν), planCostBddBelow (Q.map e) hQ lb + ε * densityPenalty h Q R`
 in `EReal`: the cost of `Q` is the cost of the coupling `Q.map e`. Prove that it does not depend
@@ -1130,7 +1189,7 @@ for `c ≡ 0` and `klFun`, the value at `ε = 1` is the coercion of Tau Ceti's
   `quadPenalty` (§2.4); true under the conditions of §2.4, in particular when `h'(0) = −∞`.
 * The optimal coupling is equivalent to the reference measure. False in general when `h'(0) > −∞`:
   the two-point example of §1.1 for `ε < 1/2`, and Nutz's Example A.1 (Check of §1.1) with constant
-  cost. For `P = μ ⊗ ν` and a bounded cost it holds when `ε |h'(0)| > 2 min {Δ_X(c), Δ_Y(c)}`, in
+  cost. For `P = μ ⊗ ν` and a bounded cost it holds when `ε (h'(1) − h'(0)) > 2 min {Δ_X(c), Δ_Y(c)}`, in
   particular when `h'(0) = −∞` (§2.4).
 * The optimal coupling does not depend on the choice of product reference equivalent to `μ ⊗ ν`.
   True for relative entropy; false for `quadPenalty` (§1.1; Nutz, Remark 2.1(a), p. 6).
@@ -1143,6 +1202,11 @@ for `c ≡ 0` and `klFun`, the value at `ε = 1` is the coercion of Tau Ceti's
 * The cost of a coupling is defined for every measurable real cost. Without an integrable split
   lower bound it can be `∞ − ∞`: for `c(x, y) = x − y` and `μ = ν` a Cauchy law, the diagonal
   coupling has cost `0` and the product coupling has no cost.
+* A penalty function is nonnegative, or `∫ h(dπ/dP) dP` is nonnegative for finite measures of any
+  mass. `t log t` is a penalty function and is negative on `(0, 1)`; for it, `P = 2 P₀` and
+  `π = P₀` with `P₀` a probability measure, the density is `1/2` and the integral is `−log 2`.
+  Jensen's inequality needs equal masses. Every measure in this roadmap is a probability measure,
+  and `densityPenalty` returns a junk value otherwise (Pinned conventions).
 * The regularized cost is nonnegative, or its dual value can be truncated at `0`. Both can be
   negative for a signed cost (Check of §1.1).
 * The regularized cost tends to the transport cost as `ε ↓ 0` for every bounded measurable cost,
@@ -1199,8 +1263,8 @@ Theorems 3.3 and 3.8; Cardoso-Perelló–González-Sanz–Nutz); sample complexi
 theorems; the geometry, sparsity and regularity of optimal supports and potentials as `ε ↓ 0`
 (Nutz's Theorem 4.1, González-Sanz–Nutz, Wiesel–Xu, Gvalani–Koch and their sequels); quantitative
 stability (Bayraktar–Eckstein–Zhang's Theorem 3.3); multi-marginal and barycentric problems;
-unbalanced transport with penalties on the marginals (Liero–Mielke–Savaré); convergence rates of
-algorithms; and quantum transport.
+measures and references that are not probability measures; unbalanced transport with penalties on
+the marginals (Liero–Mielke–Savaré); convergence rates of algorithms; and quantum transport.
 
 ## Exact supplier contracts
 
@@ -1218,7 +1282,7 @@ algorithms; and quantum transport.
   `ConvexOn.monotoneOn_rightDeriv` (`Mathlib/Analysis/Convex/Deriv.lean`), which is for interior
   points; the slope `h'(0)` at the boundary point `0` is defined in this roadmap (Pinned
   conventions).
-* `MeasureTheory.FiniteMeasure` and `MeasureTheory.ProbabilityMeasure` with the topology of weak
+* `MeasureTheory.ProbabilityMeasure` with the topology of weak
   convergence, `BoundedContinuousFunction`, `MeasureTheory.IsTightMeasureSet` and Prokhorov's
   theorem `isCompact_closure_of_isTightMeasureSet` (`Mathlib/MeasureTheory/Measure/Prokhorov.lean`),
   `MeasureTheory.Lp` and `ContinuousMap`.
@@ -1317,15 +1381,16 @@ algorithms; and quantum transport.
   `TauCeti.fenchelRockafellar_of_continuousAt`, in §2.5.
 * **Mathlib** has `InformationTheory.klDiv`, `InformationTheory.klFun` with its convexity,
   derivative and nonnegativity, and `InformationTheory.klDiv_eq_lintegral_klFun`. It has no
-  general `f`-divergence, and no roadmap of this repository owns one. `densityPenalty` has the
-  shape of `klDiv_eq_lintegral_klFun`, so that its bridge to `klDiv` is that lemma.
+  general `f`-divergence, and no roadmap of this repository owns one. For a nonnegative `h`,
+  `densityPenalty` has the shape of `klDiv_eq_lintegral_klFun`, so that its bridge to `klDiv` is
+  that lemma.
 * **Statlib** (`https://github.com/stat-lib/statlib`, Apache 2.0), which continues the
   TestingLowerBounds project, formalizes general `f`-divergences: `ProbabilityTheory.fDiv f μ ν`
   for a bundled `f : DivFunction` with values in `ℝ≥0∞`, equal to
   `∫⁻ x, f ((∂μ/∂ν) x) ∂ν + f.derivAtTop * μ.singularPart ν univ`, including divergences of
-  linear growth, with convexity and data processing. For a superlinear penalty function `h`,
-  `derivAtTop = ∞`, and `densityPenalty h π P` and `fDiv (DivFunction.ofReal h _ _) π P` are the
-  same quantity for finite measures. This roadmap develops independently the much smaller part
+  linear growth, with convexity and data processing. For a nonnegative superlinear penalty function
+  `h`, `derivAtTop = ∞`, and `densityPenalty h π P` and `fDiv (DivFunction.ofReal h _ _) π P` are
+  the same quantity for probability measures. This roadmap develops independently the much smaller part
   it needs and adapts none of that code.
 
 ## References
