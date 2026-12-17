@@ -350,6 +350,40 @@ theorem powPenalty_isPenalty {p : ℝ} (hp : 1 < p) :
       EqOn (powPenalty 2) quadPenalty (Ici 0) := by
   sorry
 
+/-- 0.1 Check: `t log t` is a strictly convex superlinear penalty function, differentiable on
+`(0, ∞)` and negative on `(0, 1)`; its conjugate is `exp (s - 1)`, with derivative `exp (s - 1)`;
+and its only subgradient at `1` is `1`. -/
+theorem mul_log_isPenalty :
+    ConvexOn ℝ (Ici 0) (fun t ↦ t * Real.log t) ∧
+      ContinuousOn (fun t ↦ t * Real.log t) (Ici 0) ∧ (fun t ↦ t * Real.log t) 1 = 0 ∧
+      Tendsto (fun t ↦ t * Real.log t / t) atTop atTop ∧
+      StrictConvexOn ℝ (Ici 0) (fun t ↦ t * Real.log t) ∧
+      (∀ t, 0 < t → DifferentiableAt ℝ (fun t ↦ t * Real.log t) t) ∧
+      (∀ t ∈ Ioo (0 : ℝ) 1, t * Real.log t < 0) ∧
+      (∀ s, penaltyConj (fun t ↦ t * Real.log t) s = Real.exp (s - 1) ∧
+        penaltyConjDeriv (fun t ↦ t * Real.log t) s = Real.exp (s - 1)) ∧
+      ∀ a : ℝ, (∀ t, 0 ≤ t → a * (t - 1) ≤ t * Real.log t) ↔ a = 1 := by
+  sorry
+
+/-- 0.1 Check: for `1 < p`, `(t^p - 1)/(p - 1)` (real power) is a strictly convex superlinear
+penalty function, differentiable on `(0, ∞)` and negative on `[0, 1)`; its conjugate is
+`((p - 1) s₊/p)^(p/(p - 1)) + 1/(p - 1)`, with derivative `((p - 1) s₊/p)^(1/(p - 1))`; and its
+only subgradient at `1` is `p/(p - 1)`. -/
+theorem rpow_sub_one_div_isPenalty {p : ℝ} (hp : 1 < p) :
+    ConvexOn ℝ (Ici 0) (fun t ↦ (t ^ p - 1) / (p - 1)) ∧
+      ContinuousOn (fun t ↦ (t ^ p - 1) / (p - 1)) (Ici 0) ∧
+      (fun t ↦ (t ^ p - 1) / (p - 1)) 1 = 0 ∧
+      Tendsto (fun t ↦ (t ^ p - 1) / (p - 1) / t) atTop atTop ∧
+      StrictConvexOn ℝ (Ici 0) (fun t ↦ (t ^ p - 1) / (p - 1)) ∧
+      (∀ t, 0 < t → DifferentiableAt ℝ (fun t ↦ (t ^ p - 1) / (p - 1)) t) ∧
+      (∀ t ∈ Ico (0 : ℝ) 1, (t ^ p - 1) / (p - 1) < 0) ∧
+      (∀ s, penaltyConj (fun t ↦ (t ^ p - 1) / (p - 1)) s =
+          ((p - 1) * max s 0 / p) ^ (p / (p - 1)) + 1 / (p - 1) ∧
+        penaltyConjDeriv (fun t ↦ (t ^ p - 1) / (p - 1)) s =
+          ((p - 1) * max s 0 / p) ^ (1 / (p - 1))) ∧
+      ∀ a : ℝ, (∀ t, 0 ≤ t → a * (t - 1) ≤ (t ^ p - 1) / (p - 1)) ↔ a = p / (p - 1) := by
+  sorry
+
 /-! ### 0.2 The penalty functional -/
 
 /-- 0.2 Bridge: `densityPenalty klFun π P = klDiv π P` for probability measures `π`, `P`. -/
