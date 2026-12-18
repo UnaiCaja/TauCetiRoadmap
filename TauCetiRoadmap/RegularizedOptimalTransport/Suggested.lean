@@ -30,7 +30,8 @@ included theorem by theorem; no predicate bundles them. The README's least-penal
 `π°` is written `πₘ`, as `°` is not an identifier character.
 
 The carriers are Mathlib's `InformationTheory.klDiv` and `InformationTheory.klFun`, measures with
-`Measure.rnDeriv`, `Measure.map`, `Measure.prod`, `Measure.withDensity`, `ProbabilityMeasure` with
+`Measure.rnDeriv`, `Measure.map`, `Measure.prod`, `Measure.withDensity`, `Measure.support`,
+`ProbabilityMeasure` with
 its weak topology, `EReal`, and `SimpleGraph.ConnectedComponent`; and
 Tau Ceti's couplings `TauCeti.IsCoupling` and `TauCeti.Coupling`, the signed interface
 `TauCeti.IntegrableSplitLowerBound`, `TauCeti.planCostBddBelow` and
