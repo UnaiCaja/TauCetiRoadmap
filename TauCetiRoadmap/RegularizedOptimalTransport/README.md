@@ -21,7 +21,7 @@ The headline theorems are these.
 - *Existence and uniqueness.* On Polish spaces, for a lower semicontinuous cost bounded below by
   integrable split terms and any Borel probability reference `P`, an optimal coupling exists. If `h` is
   strictly convex and the value is finite, it is unique.
-- *Duality.* On Polish spaces, with `P = μ ⊗ ν`, a bounded measurable cost, `ε > 0` and `h`
+- *Duality.* On measurable spaces, with `P = μ ⊗ ν`, a bounded measurable cost, `ε > 0` and `h`
   strictly convex and differentiable on `(0, ∞)`, the regularized cost equals
   `sup_{f, g} ∫ f dμ + ∫ g dν − ε ∫ h*((f ⊕ g − c)/ε) d(μ ⊗ ν)`, with `h*` the convex conjugate of
   `h`. The supremum is attained by bounded potentials, and the optimal coupling has density
@@ -110,14 +110,15 @@ basic API it describes. Claims should take one section, or one definition with i
 5. **Polish spaces are the most general topological setting.** No theorem needs anything beyond
    a Polish space with its Borel σ-algebra (`[TopologicalSpace X] [PolishSpace X]
    [MeasurableSpace X] [BorelSpace X]`): lower semicontinuity, the weak topology on measures,
-   existence, stability, duality, the Sinkhorn algorithm, the small-regularization limit and
-   quadratic regularization are stated on Polish spaces. Results whose proofs use no topology are
-   stated without it, which includes the Polish case: the definitions, the variational formula
-   over bounded measurable functions, uniqueness of the optimal coupling, the elementary
-   properties of the value, finite-penalty recovery by partition cells, and the path-space
-   reduction. The compact metric spaces of §2.5 and the finite types of Layer 3 are Polish. On
-   Polish factors the Borel σ-algebra of `X × Y` is the product σ-algebra, so the weak topology on
-   `ProbabilityMeasure (X × Y)` is available with no further condition.
+   existence, stability, the continuity and connected-support statements of duality, the Sinkhorn
+   algorithm, the small-regularization limit and quadratic regularization are stated on Polish
+   spaces. Results whose proofs use no topology are stated without it, which includes the Polish
+   case: the definitions, the variational formula over bounded measurable functions, uniqueness
+   of the optimal coupling, the elementary properties of the value, the transform, strong duality
+   and dual attainment for bounded costs, finite-penalty recovery by partition cells, and the
+   path-space reduction. The compact metric spaces of §2.5 and the finite types of Layer 3 are
+   Polish. On Polish factors the Borel σ-algebra of `X × Y` is the product σ-algebra, so the weak
+   topology on `ProbabilityMeasure (X × Y)` is available with no further condition.
 
 ### Pinned conventions
 
@@ -172,8 +173,8 @@ basic API it describes. Claims should take one section, or one definition with i
   reaches `EReal` through `ℝ≥0∞`; every `(ε : EReal)` in this README, as in `ε (h'(1) − h'(0))`, means that
   coercion, so that simp lemmas meet one normal form. Its arguments are ordered as those of Tau Ceti's
   `TauCeti.entropicTransportCost c ε μ ν`, with the penalty function first, and the reference and
-  the lower bound last, as in `TauCeti.transportCostBddBelow c μ ν lb`. It is `⊤` when there is no
-  coupling. At `ε = 0` the last term is `0` (`0 * ⊤ = 0` in `EReal`) and the value is
+  the lower bound last, as in `TauCeti.transportCostBddBelow c μ ν lb`. Probability marginals
+  always have a coupling, the product. At `ε = 0` the last term is `0` (`0 * ⊤ = 0` in `EReal`) and the value is
   `transportCostBddBelow c μ ν lb`, the *transport cost*, written `C₀`; for a cost
   `X × Y → ℝ≥0∞` it is the coercion of Tau Ceti's `TauCeti.transportCost c μ ν`.
 * **Optimal couplings** are those satisfying the structure
@@ -188,7 +189,11 @@ basic API it describes. Claims should take one section, or one definition with i
   For `h = klFun` the conjugate is `s ↦ exp s − 1`, and for a nonnegative cost this is Tau Ceti's
   `TauCeti.entropicDualValue (ENNReal.ofReal ∘ c) ε μ ν φ ψ`, whose cost argument has values in
   `ℝ≥0∞` (§2.1). The dual constraint of OptimalTransport (`φ ⊕ ψ ≤ c`) has no
-  counterpart: the penalty replaces it.
+  counterpart: the penalty replaces it. At `ε = 0` the formula gives `∫ φ dμ + ∫ ψ dν` (in Lean
+  `x / 0 = 0`), with no constraint at all; this value is junk. The bridge to `entropicDualValue`,
+  gauge invariance and the dependence on almost-everywhere classes are stated for every `ε` and
+  say nothing at `ε = 0` (Tau Ceti's `entropicDualValue` has the same junk value); every other
+  statement about the dual value assumes `ε > 0`.
 * **Potentials** are a pair `(φ, ψ)` attaining the dual supremum. Their gauge is
   `(φ + a, ψ − a)`, `a : ℝ`. "Unique potentials" means unique up to the gauge, `μ`- and
   `ν`-almost everywhere.
@@ -218,9 +223,12 @@ differentiable at `1`;
 equality holds in Fenchel–Young exactly when `t = (h*)'(s)`; and `(h*)'(s) = 0` exactly when
 `s ≤ h'(0)` (Pinned conventions). Prove for `h'(0)`, for a penalty function `h`: the difference
 quotients `(h t − h 0)/t` are nondecreasing in `t > 0`; `h'(0)` is their limit as `t ↓ 0`; and
-when `h'(0) ≠ ⊥` it is the coercion of `derivWithin h (Set.Ioi 0) 0`. If `h` is also differentiable on
+when `h'(0) ≠ ⊥`, `h` has right derivative `h'(0)` at `0` (`HasDerivWithinAt` on
+`Set.Ioi 0`), so that `h'(0)` is the coercion of `derivWithin h (Set.Ioi 0) 0` and not the junk
+value `0` of `derivWithin`. If `h` is also differentiable on
 `(0, ∞)`, prove that `(h*)'` is strictly increasing on `{s | 0 < (h*)'(s)}` and inverse there to
-the derivative of `h`. The proof is one-dimensional: for `s < s'` the maximizers satisfy
+the derivative of `h`, in both directions: `h'((h*)'(s)) = s` when `(h*)'(s) > 0`, and
+`(h*)'(h'(t)) = t` for `t > 0`. The proof is one-dimensional: for `s < s'` the maximizers satisfy
 `t*(s) ≤ t*(s')` by the two optimality inequalities, the maximizer depends continuously on `s` by
 uniqueness and compactness of the sets where `s t − h t` is near its supremum, and the difference
 quotients of `penaltyConj h` at `s` are squeezed between `t*(s)` and `t*(s + δ)` (Rockafellar,
@@ -277,10 +285,13 @@ part of `h(ρ)` is `P`-integrable and
 finite exactly when `π ≪ P` and `h(dπ/dP)` is `P`-integrable, that then
 `densityPenalty h π P = ENNReal.ofReal (∫ h(dπ/dP) dP)` with `0 ≤ ∫ h(dπ/dP) dP`, and that it is
 `∞` when `π` is not absolutely continuous with respect to `P`. Prove: `densityPenalty h P P = 0`;
-monotonicity in `h`, additivity in `h`, and homogeneity under multiplication of `h` by a
-nonnegative constant, among penalty functions; for strictly convex `h`,
+monotonicity in `h`, for any two functions with `h ≤ h'` on `[0, ∞)`; additivity in `h`, among
+penalty functions; homogeneity under multiplication of `h` by a positive constant, which fails
+for the constant `0` when `π` is not absolutely continuous with respect to `P`; for strictly
+convex `h`,
 `densityPenalty h π P = 0 ↔ π = P`; and, for strictly convex `h`, strict convexity of
-`π ↦ densityPenalty h π P` on the convex set of probability measures at which it is finite. Prove
+`π ↦ densityPenalty h π P` on the convex set of probability measures at which it is finite, for
+scalars in `ℝ≥0`, over which measures form a module. Prove
 the bridge `densityPenalty klFun π P = klDiv π P`. Prove uniform integrability: for superlinear
 `h` and `K < ∞`, the densities `dπ/dP` of the probability measures with
 `densityPenalty h π P ≤ K` are uniformly integrable with respect to `P`, since
@@ -316,7 +327,8 @@ and in the proof a penalty function that takes negative values is reduced to tha
 subtracting `a(t − 1)`, which for probability measures changes neither side of the formula). On a Polish space with its Borel
 σ-algebra, prove that the supremum may be taken over bounded continuous `g` (their Remark 2.8,
 p. 19, for completely regular spaces, which include Polish ones). Deduce joint convexity of
-`(π, P) ↦ densityPenalty h π P` on pairs of probability measures, and, on a Polish space, joint
+`(π, P) ↦ densityPenalty h π P` on pairs of probability measures, for scalars in `ℝ≥0`, and, on a
+Polish space, joint
 lower semicontinuity for the weak topology on `ProbabilityMeasure Ω × ProbabilityMeasure Ω`
 (their Corollary 2.9, p. 21, which is for pairs of finite measures). The relative-entropy cases are Tau Ceti's
 `TauCeti.klDiv_eq_iSup_boundedContinuousFunction_integral_sub_integral_exp_sub_one` and
@@ -510,7 +522,7 @@ bridge to the entropic transport cost.
 
 ## Layer 2: duality and potentials
 
-Throughout §§2.1–2.4, `X` and `Y` are Polish with their Borel σ-algebras, `μ` and `ν` are
+Throughout §§2.1–2.4, `X` and `Y` are measurable spaces, `μ` and `ν` are
 probability measures, `P = μ ⊗ ν`, `ε > 0`, and the cost `c : X × Y → ℝ` is measurable with
 `|c| ≤ M` for a real constant `M`. In the primal problem the cost is coerced to `EReal`, with any
 lower bound `lb`, for instance the constants `lb.fst = −M`, `lb.snd = 0`; the primal value
@@ -518,7 +530,9 @@ lower bound `lb`, for instance the constants `lb.fst = −M`, `lb.snd = 0`; the 
 cost of a coupling is the Bochner integral of `c` (§1.1). Di Marino–Gerolin assume
 `h(1) = h'(1) = 0`, which makes `h` nonnegative. Their statements are cited below for a
 regular `h` with any value of `h'(1)`: replacing `h` by `h − h'(1)(t − 1)` changes neither the
-primal problem nor its optimal coupling, and shifts `φ ⊕ ψ` by the constant `ε h'(1)`.
+primal problem nor its optimal coupling, and shifts `φ ⊕ ψ` by the constant `ε h'(1)`. Only the continuity of the
+transform (§2.2) and the connected-support theorem (§2.4) use a topology; they take `X` and `Y`
+Polish with their Borel σ-algebras.
 
 ### 2.1 The dual value and weak duality
 
@@ -547,26 +561,32 @@ cost, `regularizedTransform h ε (c ∘ Prod.swap) ν ψ : X → ℝ`; there is 
 
 For regular `h` and bounded measurable `φ`, prove: `F_y` is continuous and nondecreasing in `t`,
 strictly increasing where it is positive, with limits `0` and `∞`, so the equation `F_y(t) = 1`
-has a unique root and the transform at `y` is that root; the transform depends only on
-the `μ`-almost-everywhere class of `φ`; it is measurable and bounded, with oscillation at most `2M`
-(Di Marino–Gerolin, Lemma 3.1(i), p. 5); for fixed `φ` it is the unique maximizer of
-`ψ ↦ regularizedDualValue h ε c μ ν φ ψ` (their Lemma 3.2, p. 6); the measure
-`(μ ⊗ ν).withDensity ((h*)' ∘ ((φ ⊕ ψ − c)/ε))` with `ψ` the transform of `φ` has second marginal
-`ν`; any pair can be replaced by a pair of transforms with at least the same dual value and with
-`φ − ε h'(1)/2` and `ψ − ε h'(1)/2` bounded by `2M` (their Lemma 3.3, p. 6); the transform is `L`-Lipschitz in `y` when `c` is
-`L`-Lipschitz in `y` uniformly in `x`, and more generally
-`|ψ(y) − ψ(y')| ≤ sup_x |c(x, y) − c(x, y')|` for a transform `ψ` (their Lemma 3.1(ii)); it is
-continuous when `c` is continuous; the transform is a `1`-Lipschitz compact operator from
-`L^∞(μ)` to `L^p(ν)` for every `1 ≤ p < ∞` (their Proposition D.1, p. 15, whose compactness proof
-uses Lusin's theorem on the Polish space `X × Y`, Tau Ceti's
-`Measurable.exists_isClosed_measure_sdiff_lt_continuousOn`); and its graph is closed under bounded
-almost-everywhere convergence: if `sup_n ‖φ_n‖_∞ < ∞`, `φ_n → φ` `μ`-almost everywhere and the
-transforms of `φ_n` converge `ν`-almost everywhere to `ψ`, then `ψ` is the transform of `φ`
-`ν`-almost everywhere, by bounded convergence in the defining equation and uniqueness of the root.
+has a unique root and the transform at `y` is that root: `F_y(t) = 1` exactly when `t` is the
+transform at `y`. Prove that the transform depends only on the `μ`-almost-everywhere class of `φ`;
+this holds for every `h`, `ε` and `c`, since `φ` enters only through integrals against `μ`. For
+regular `h` and bounded measurable `φ`, prove further: the transform is measurable and bounded,
+with oscillation at most `2M` (Di Marino–Gerolin, Lemma 3.1(i), p. 5), and more generally
+`|ψ(y) − ψ(y')| ≤ sup_x |c(x, y) − c(x, y')|` for a transform `ψ` (their Lemma 3.1(ii)), so that
+it is `L`-Lipschitz in `y` when `c` is `L`-Lipschitz in `y` uniformly in `x`; for fixed `φ` it is
+the unique maximizer of `ψ ↦ regularizedDualValue h ε c μ ν φ ψ` up to `ν`-null sets (their
+Lemma 3.2, p. 6); the measure `(μ ⊗ ν).withDensity ((h*)' ∘ ((φ ⊕ ψ − c)/ε))` with `ψ` the
+transform of `φ` has second marginal `ν`; any bounded measurable pair can be replaced by a pair of
+transforms, `φ'` the transform in `x` of a translate `ψ + a` and `ψ'` the transform of `φ'`, with
+at least the same dual value and with `φ' − ε h'(1)/2` and `ψ' − ε h'(1)/2` bounded by `2M` (their
+Lemma 3.3, p. 6: choose `a` so that the range of `φ'` is centred at `ε h'(1)/2`; the marginal
+equation at `y` forces `sup_x (φ'(x) + ψ'(y) − c(x, y)) ≥ ε h'(1)` and
+`inf_x (φ'(x) + ψ'(y) − c(x, y)) ≤ ε h'(1)`, since `(h*)' < 1` on `(−∞, h'(1))` and `(h*)' > 1` on
+`(h'(1), ∞)`); for `X`, `Y` Polish, the transform is continuous when `y ↦ c(x, y)` is continuous
+for every `x`, by dominated convergence in `F_y` and strict monotonicity at the root; and it is
+continuous under bounded almost-everywhere convergence: if `sup_n ‖φ_n‖_∞ < ∞`, `φ_n → φ`
+`μ`-almost everywhere and `φ` is bounded measurable, the transforms of `φ_n` converge to the
+transform of `φ` at every `y`, by bounded convergence in the defining equation and uniqueness of
+the root. In particular the graph of the transform is closed under bounded almost-everywhere
+convergence. Compactness of the transform, which only the Sinkhorn algorithm uses, is in §4.2.
 Di Marino–Gerolin's standing hypotheses on `h` (convex, superlinear, `C¹` on `(0, ∞)`) omit strict
 convexity, which their use of `(h*)'` needs; regularity is the hypothesis here.
 
-*Needs:* §0.1, §2.1; Tau Ceti `Measurable.exists_isClosed_measure_sdiff_lt_continuousOn`.
+*Needs:* §0.1, §2.1.
 
 **Checks.**
 
@@ -586,20 +606,25 @@ almost everywhere the transform of the other; the displayed measure is a couplin
 the dual value equals the regularized cost (Di Marino–Gerolin, Theorem 3.4, p. 6, for the
 existence of a maximizer, and Theorem 3.6, p. 7; Bayraktar–Eckstein–Zhang, Lemmas 2.1 and 2.3,
 pp. 7–8, and Yang–Zhang, Proposition 3, p. 5, under their dual-regularity condition, which §2.4
-discusses). The existence proof uses the compactness of the transform. Given a maximizing sequence,
-apply the improvement of §2.2 twice: the new pairs `(φ_n, ψ_n)` are transforms of uniformly
-bounded pairs, so they lie in a precompact subset of `L¹(μ) × L¹(ν)` and are themselves uniformly
-bounded. A
-subsequence converges almost everywhere, and the dual value is continuous under bounded
-almost-everywhere convergence, by dominated convergence, so the limit is a maximizer. Di
+discusses). The existence proof: given a maximizing sequence, apply the improvement of §2.2,
+so that the pairs `(φ_n, ψ_n)` are uniformly bounded. By Mazur's lemma in a Hilbert space, Tau
+Ceti's `TauCeti.exists_tendsto_sum_smul_of_isBounded_range`, applied in
+`WithLp 2 (Lp ℝ 2 μ × Lp ℝ 2 ν)`, finite convex combinations `Σ_i w_{n,i} (φ_{n+i}, ψ_{n+i})` of
+the tails converge in `L²`. They are uniformly bounded, and they still form a maximizing sequence:
+the dual value is concave, as `h*` is convex, so the dual value of a combination is at least the
+infimum of the dual values of the tail. A subsequence converges almost everywhere, and the dual
+value is continuous under bounded almost-everywhere convergence, by dominated convergence, so the
+limit, made bounded and measurable, is a maximizer. The proof uses no topology on `X` and `Y`. Di
 Marino–Gerolin argue instead by weak-* compactness in `L^∞` and weak lower semicontinuity of
-`∫ h*((φ ⊕ ψ − c)/ε)`; the route above reuses the compactness that §4.2 needs anyway and avoids the
-duality between `L¹` and `L^∞`. Their Theorem 3.4 also asserts uniqueness of the maximizer; that
-part is false in general (§2.4) and is not a target. For a nonnegative cost, the bounded-cost
+`∫ h*((φ ⊕ ψ − c)/ε)`, which needs the duality between `L¹` and `L^∞`, not available in Mathlib;
+the compactness of the transform (§4.2) would also give the limit, at a higher cost. Their
+Theorem 3.4 also asserts uniqueness of the maximizer; that part is false in general (§2.4) and is
+not a target. For a nonnegative cost, the bounded-cost
 entropic case is Tau Ceti's `TauCeti.exists_entropicDualValue_eq_toReal_entropicTransportCost`,
-which this specializes.
+which this specializes. The equality case of §2.1 does not say that the displayed measure is a
+coupling; the equivalence above does.
 
-*Needs:* §1.2, §2.2.
+*Needs:* §1.2, §2.2; Tau Ceti `TauCeti.exists_tendsto_sum_smul_of_isBounded_range`.
 
 ### 2.4 Uniqueness and non-uniqueness of potentials
 
@@ -620,8 +645,9 @@ most `2M`. Prove, under the hypotheses of §2.3:
    `∫ (h*)'((φ ⊕ ψ − c)(x, y)/ε) dμ(x) = 1` forces the essential supremum over `x` of
    `(φ ⊕ ψ − c)(x, y)` to be at least `ε h'(1)`, since `(h*)' < 1` on `(−∞, h'(1))`; hence
    `(φ ⊕ ψ − c)(x, y) ≥ ε h'(1) − 2Δ_X(c) > ε h'(0)` for every `x`, and the density is positive.
-2. *Connected support.* If `c` is continuous and the support of `μ` or of `ν` is connected, the
-   potentials are unique. The proof: the transforms are continuous (§2.2), so every pair of
+2. *Connected support.* If `X` and `Y` are Polish, `c` is continuous and the support of `μ` or of
+   `ν` (Mathlib's `MeasureTheory.Measure.support`) is connected, the potentials are unique. The
+   proof: the transforms are continuous (§2.2), so every pair of
    potentials has a continuous version satisfying both marginal equations at every point; for two
    such pairs the densities agree on `spt μ × spt ν`, so `φ ⊕ ψ = φ' ⊕ ψ'` on the relatively open
    set `A` where the density is positive; every `x ∈ spt μ` has some `y ∈ spt ν` with
@@ -703,7 +729,8 @@ value.
 
 ### Dependencies
 
-§§2.1–2.4 use §0.1, §0.2, §§1.1–1.3 and OptimalTransport §2.1, §13.3. §2.5 uses §0.3, §1.1, §1.3
+§§2.1–2.4 use §0.1, §0.2, §1.1, §1.2, OptimalTransport §2.1, §13.3, and Tau Ceti's Mazur lemma
+(§2.3). §2.5 uses §0.3, §1.1, §1.3
 and Tau Ceti's Fenchel–Rockafellar theorem.
 
 ## Layer 3: finite spaces
@@ -825,7 +852,7 @@ system for `klFun`, `π_{ij} = a_i b_j exp((f_i + g_j − C_{ij})/ε)`.
 
 ## Layer 4: the generalized Sinkhorn algorithm
 
-The setting is that of §§2.1–2.4.
+The setting is that of §§2.1–2.4; §4.2 takes `X` and `Y` Polish with their Borel σ-algebras.
 
 ### 4.1 Alternating transforms
 
@@ -848,7 +875,11 @@ normalized by the gauge so that `φ − ε h'(1)/2` and `ψ − ε h'(1)/2` are 
 ### 4.2 Convergence for bounded costs
 
 Prove that the dual values converge to the regularized cost; that the normalized potentials are
-precompact in `L^p(μ) × L^p(ν)` for every `1 ≤ p < ∞`, by the compactness of the transform (§2.2);
+precompact in `L^p(μ) × L^p(ν)` for every `1 ≤ p < ∞`, by the compactness of the transform, which is
+proved here: the transform is a `1`-Lipschitz compact operator from `L^∞(μ)` to `L^p(ν)` for
+every `1 ≤ p < ∞` (Di Marino–Gerolin, Proposition D.1, p. 15, whose compactness proof uses Lusin's
+theorem on the Polish space `X × Y`, Tau Ceti's
+`Measurable.exists_isClosed_measure_sdiff_lt_continuousOn`);
 that each of their limit points is a pair of optimal potentials, by the closed graph of the
 transform (§2.2) and the uniqueness of the maximizer in each variable; and that the densities of
 `π_n` and `π'_n` converge in `L^p(μ ⊗ ν)` to the density of the optimal coupling (Di
@@ -858,7 +889,7 @@ convergence of the potentials without that hypothesis; the target here is the st
 whose coupling part follows from the potential part because the optimal coupling is unique and
 `(h*)'` is continuous.
 
-*Needs:* §2.3, §2.4, §4.1.
+*Needs:* §2.3, §2.4, §4.1; Tau Ceti `Measurable.exists_isClosed_measure_sdiff_lt_continuousOn`.
 
 ### 4.3 The entropic case
 
@@ -911,7 +942,7 @@ Tau Ceti's `TauCeti.iInf_entropicTransportCost` and
 In this section `P = μ ⊗ ν`. Define two recovery hypotheses, as `Prop`-valued definitions with
 the bodies given.
 
-* *Finite-penalty recovery*, for measures `μ`, `ν`:
+* *Finite-penalty recovery*, for probability measures `μ`, `ν`:
   `TauCeti.FinitePenaltyRecovery h c μ ν lb` is
   `∀ π (hπ : IsCoupling π μ ν), ∀ δ : ℝ, 0 < δ → ∃ σ (hσ : IsCoupling σ μ ν), densityPenalty h σ (μ.prod ν) ≠ ∞ ∧ planCostBddBelow σ hσ lb ≤ planCostBddBelow π hπ lb + δ`.
   Its model is the hypothesis of Tau Ceti's
@@ -1298,6 +1329,11 @@ the marginals (Liero–Mielke–Savaré); convergence rates of algorithms; and q
 * `exists_norm_eq_iInf_of_complete_convex` and `norm_eq_iInf_iff_real_inner_le_zero`
   (`Mathlib/Analysis/InnerProductSpace/Projection/Minimal.lean`): existence of the nearest point of
   a complete convex set and its variational inequality, used in §6.1.
+* `WithLp 2 (E × F)` with its inner product (`Mathlib/Analysis/InnerProductSpace/ProdL2.lean`),
+  `MeasureTheory.tendstoInMeasure_of_tendsto_eLpNorm` and
+  `MeasureTheory.TendstoInMeasure.exists_seq_tendsto_ae`
+  (`Mathlib/MeasureTheory/Function/ConvergenceInMeasure.lean`), used in §2.3;
+  `MeasureTheory.Measure.support` (`Mathlib/MeasureTheory/Measure/Support.lean`), used in §2.4.
 
 ### From Tau Ceti
 
@@ -1305,7 +1341,12 @@ the marginals (Liero–Mielke–Savaré); convergence rates of algorithms; and q
   Fenchel–Rockafellar duality on real normed spaces under a continuity qualification, with dual
   attainment, used in §2.5 only.
 * `TauCeti/MeasureTheory/Function/Lusin.lean`:
-  `Measurable.exists_isClosed_measure_sdiff_lt_continuousOn`, Lusin's theorem, used in §2.2.
+  `Measurable.exists_isClosed_measure_sdiff_lt_continuousOn`, Lusin's theorem, used in §4.2.
+* `TauCeti/Analysis/InnerProductSpace/Projection/Minimal.lean`:
+  `TauCeti.exists_tendsto_sum_smul_of_isBounded_range` and
+  `TauCeti.exists_tendsto_mem_convexHull_image_Ici`, Mazur's lemma in a complete real inner
+  product space (finite convex combinations of the tails of a bounded sequence converge in norm),
+  used in §2.3.
 * `TauCeti/MeasureTheory/OptimalTransport/Coupling.lean`: `TauCeti.IsCoupling π μ ν` and the
   bundled `TauCeti.Coupling μ ν`.
 * `TauCeti/MeasureTheory/OptimalTransport/Cost/Basic.lean`: `TauCeti.transportCost`,
