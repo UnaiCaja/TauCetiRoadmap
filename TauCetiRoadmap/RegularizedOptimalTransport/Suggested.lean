@@ -876,6 +876,78 @@ theorem potentialPlan_snd_regularizedTransform {c : X × Y → ℝ} (hc : IsBoun
   sorry
 
 include hconv hcont h1 hsl hsc hdiff in
+/-- 2.2 For regular `h`, bounded measurable `φ` and `y`, the function
+`F_y t = ∫ (h*)'((φ x + t - c (x, y))/ε) dμ(x)` is continuous and monotone, strictly increasing
+where it is positive, and tends to `0` at `-∞` and to `∞` at `∞`. -/
+theorem regularizedTransform_root_function {c : X × Y → ℝ} (hc : IsBoundedMeasurable c)
+    {ε : ℝ≥0} (hε : 0 < ε) {μ : Measure X} [IsProbabilityMeasure μ] {φ : X → ℝ}
+    (hφ : IsBoundedMeasurable φ) (y : Y) :
+    Continuous (fun t ↦ ∫ x, penaltyConjDeriv h ((φ x + t - c (x, y)) / ε) ∂μ) ∧
+    Monotone (fun t ↦ ∫ x, penaltyConjDeriv h ((φ x + t - c (x, y)) / ε) ∂μ) ∧
+    StrictMonoOn (fun t ↦ ∫ x, penaltyConjDeriv h ((φ x + t - c (x, y)) / ε) ∂μ)
+      {t | 0 < ∫ x, penaltyConjDeriv h ((φ x + t - c (x, y)) / ε) ∂μ} ∧
+    Tendsto (fun t ↦ ∫ x, penaltyConjDeriv h ((φ x + t - c (x, y)) / ε) ∂μ) atBot (𝓝 0) ∧
+    Tendsto (fun t ↦ ∫ x, penaltyConjDeriv h ((φ x + t - c (x, y)) / ε) ∂μ) atTop atTop := by
+  sorry
+
+include hconv hcont h1 hsl hsc hdiff in
+/-- 2.2 The transform at `y` is the unique root: `F_y t = 1` exactly when `t` is the transform
+at `y`. -/
+theorem eq_regularizedTransform_iff {c : X × Y → ℝ} (hc : IsBoundedMeasurable c)
+    {ε : ℝ≥0} (hε : 0 < ε) {μ : Measure X} [IsProbabilityMeasure μ] {φ : X → ℝ}
+    (hφ : IsBoundedMeasurable φ) (y : Y) (t : ℝ) :
+    ∫ x, penaltyConjDeriv h ((φ x + t - c (x, y)) / ε) ∂μ = 1 ↔
+      t = regularizedTransform h ε c μ φ y := by
+  sorry
+
+/-- 2.2 The transform depends only on the `μ`-almost-everywhere class of `φ`, for every `h`,
+`ε` and `c`. -/
+theorem regularizedTransform_congr_ae (c : X × Y → ℝ) (ε : ℝ≥0) (μ : Measure X)
+    {φ φ' : X → ℝ} (hφ : φ =ᵐ[μ] φ') :
+    regularizedTransform h ε c μ φ = regularizedTransform h ε c μ φ' := by
+  sorry
+
+include hconv hcont h1 hsl hsc hdiff in
+/-- 2.2 Oscillation of a transform in `y` (Di Marino–Gerolin, Lemma 3.1(ii)):
+`|ψ(y) - ψ(y')| ≤ sup_x |c(x, y) - c(x, y')|`. -/
+theorem abs_regularizedTransform_sub_le {c : X × Y → ℝ} (hc : IsBoundedMeasurable c)
+    {ε : ℝ≥0} (hε : 0 < ε) {μ : Measure X} [IsProbabilityMeasure μ] {φ : X → ℝ}
+    (hφ : IsBoundedMeasurable φ) (y y' : Y) :
+    |regularizedTransform h ε c μ φ y - regularizedTransform h ε c μ φ y'| ≤
+      ⨆ x, |c (x, y) - c (x, y')| := by
+  sorry
+
+include hconv hcont h1 hsl hsc hdiff in
+/-- 2.2 Improvement of a pair (Di Marino–Gerolin, Lemma 3.3, for any value of `h'(1)`): a pair of
+transforms, `φ'` the `x`-transform of a translate of `ψ` and `ψ'` the `y`-transform of `φ'`, with
+at least the dual value of `(φ, ψ)` and with `φ' - ε h'(1)/2` and `ψ' - ε h'(1)/2` bounded by
+`2M`. -/
+theorem exists_transform_pair_dualValue_ge {c : X × Y → ℝ} (hc : IsBoundedMeasurable c)
+    {ε : ℝ≥0} (hε : 0 < ε) {μ : Measure X} {ν : Measure Y} [IsProbabilityMeasure μ]
+    [IsProbabilityMeasure ν] {M : ℝ} (hM : ∀ z, |c z| ≤ M) {φ : X → ℝ} {ψ : Y → ℝ}
+    (hφ : IsBoundedMeasurable φ) (hψ : IsBoundedMeasurable ψ) :
+    ∃ (φ' : X → ℝ) (ψ' : Y → ℝ) (a : ℝ),
+      φ' = regularizedTransform h ε (c ∘ Prod.swap) ν (fun y ↦ ψ y + a) ∧
+      ψ' = regularizedTransform h ε c μ φ' ∧
+      IsBoundedMeasurable φ' ∧ IsBoundedMeasurable ψ' ∧
+      regularizedDualValue h ε c μ ν φ ψ ≤ regularizedDualValue h ε c μ ν φ' ψ' ∧
+      (∀ x, |φ' x - ε * deriv h 1 / 2| ≤ 2 * M) ∧
+      (∀ y, |ψ' y - ε * deriv h 1 / 2| ≤ 2 * M) := by
+  sorry
+
+include hconv hcont h1 hsl hsc hdiff in
+/-- 2.2 Bounded almost-everywhere convergence: if `φₙ → φ` `μ`-almost everywhere with a uniform
+bound, the transforms converge at every `y`. In particular the graph of the transform is closed
+under bounded almost-everywhere convergence. -/
+theorem tendsto_regularizedTransform {c : X × Y → ℝ} (hc : IsBoundedMeasurable c)
+    {ε : ℝ≥0} (hε : 0 < ε) {μ : Measure X} [IsProbabilityMeasure μ] {φs : ℕ → X → ℝ}
+    {φ : X → ℝ} (hφs : ∀ n, IsBoundedMeasurable (φs n)) (hφ : IsBoundedMeasurable φ)
+    (hbdd : ∃ C, ∀ n x, |φs n x| ≤ C)
+    (hlim : ∀ᵐ x ∂μ, Tendsto (fun n ↦ φs n x) atTop (𝓝 (φ x))) (y : Y) :
+    Tendsto (fun n ↦ regularizedTransform h ε c μ (φs n) y) atTop
+      (𝓝 (regularizedTransform h ε c μ φ y)) := by
+  sorry
+
 /-- 2.2 For `klFun` the transform is the soft `c`-transform
 `ψ(y) = -ε log ∫ exp((φ(x) - c(x, y))/ε) dμ(x)`. -/
 theorem regularizedTransform_klFun {c : X × Y → ℝ} (hc : IsBoundedMeasurable c)
@@ -884,11 +956,6 @@ theorem regularizedTransform_klFun {c : X × Y → ℝ} (hc : IsBoundedMeasurabl
     regularizedTransform klFun ε c μ φ y =
       -ε * Real.log (∫ x, Real.exp ((φ x - c (x, y)) / ε) ∂μ) := by
   sorry
-
-section Polish
-
-variable [TopologicalSpace X] [PolishSpace X] [BorelSpace X]
-  [TopologicalSpace Y] [PolishSpace Y] [BorelSpace Y]
 
 include hconv hcont h1 hsl hsc hdiff in
 /-- 2.3 Strong duality with attainment by bounded measurable potentials (Di Marino–Gerolin,
@@ -919,6 +986,25 @@ theorem isRegularizedOptimal_potentialPlan {c : X × Y → ℝ} (hc : IsBoundedM
   sorry
 
 include hconv hcont h1 hsl hsc hdiff in
+/-- 2.3 The four-way equivalence (Di Marino–Gerolin, Theorem 3.6): a bounded measurable pair
+maximizes the dual value; each potential is almost everywhere the transform of the other; the
+candidate `potentialPlan h ε c μ ν φ ψ` is a coupling; the dual value equals the regularized
+cost. -/
+theorem isMax_regularizedDualValue_tfae {c : X × Y → ℝ} (hc : IsBoundedMeasurable c)
+    {ε : ℝ≥0} (hε : 0 < ε) {μ : Measure X} {ν : Measure Y} [IsProbabilityMeasure μ]
+    [IsProbabilityMeasure ν] (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν)
+    {φ : X → ℝ} {ψ : Y → ℝ} (hφ : IsBoundedMeasurable φ) (hψ : IsBoundedMeasurable ψ) :
+    List.TFAE
+      [∀ φ' ψ', IsBoundedMeasurable φ' → IsBoundedMeasurable ψ' →
+          regularizedDualValue h ε c μ ν φ' ψ' ≤ regularizedDualValue h ε c μ ν φ ψ,
+        φ =ᵐ[μ] regularizedTransform h ε (c ∘ Prod.swap) ν ψ ∧
+          ψ =ᵐ[ν] regularizedTransform h ε c μ φ,
+        IsCoupling (potentialPlan h ε c μ ν φ ψ) μ ν,
+        ((regularizedDualValue h ε c μ ν φ ψ : ℝ) : EReal) =
+          regularizedTransportCost h ε (fun z ↦ (c z : EReal)) μ ν (μ.prod ν) lb] := by
+  sorry
+
+include hconv hcont h1 hsl hsc hdiff in
 /-- 2.4 Item 1, full support and uniqueness of potentials: if
 `ε (h'(1) - h'(0)) > 2 min {Δ_X(c), Δ_Y(c)}`, read as
 `(ε : EReal) * (((deriv h 1 : ℝ) : EReal) - penaltyDerivZero h)` (Pinned conventions; it is `⊤`
@@ -940,6 +1026,35 @@ theorem potentials_unique_of_two_mul_osc_lt {c : X × Y → ℝ} (hc : IsBounded
       (∀ᵐ z ∂(μ.prod ν), φ z.1 + ψ z.2 =
         c z + ε * deriv h ((potentialPlan h ε c μ ν φ ψ).rnDeriv (μ.prod ν) z).toReal) ∧
       ∃ a : ℝ, φ' =ᵐ[μ] (fun x ↦ φ x + a) ∧ ψ' =ᵐ[ν] (fun y ↦ ψ y - a) := by
+  sorry
+
+section Polish
+
+variable [TopologicalSpace X] [PolishSpace X] [BorelSpace X]
+  [TopologicalSpace Y] [PolishSpace Y] [BorelSpace Y]
+
+include hconv hcont h1 hsl hsc hdiff in
+/-- 2.2 The transform is continuous when `y ↦ c (x, y)` is continuous for every `x`. -/
+theorem continuous_regularizedTransform {c : X × Y → ℝ} (hc : IsBoundedMeasurable c)
+    (hcy : ∀ x, Continuous fun y ↦ c (x, y)) {ε : ℝ≥0} (hε : 0 < ε) {μ : Measure X}
+    [IsProbabilityMeasure μ] {φ : X → ℝ} (hφ : IsBoundedMeasurable φ) :
+    Continuous (regularizedTransform h ε c μ φ) := by
+  sorry
+
+include hconv hcont h1 hsl hsc hdiff in
+/-- 2.4 Item 2, connected support (Yang–Zhang, Theorem 14, without dual regularity): for a
+continuous cost and a marginal with connected support, the potentials are unique up to the
+gauge. -/
+theorem potentials_unique_of_isConnected_support {c : X × Y → ℝ} (hc : IsBoundedMeasurable c)
+    (hcc : Continuous c) {ε : ℝ≥0} (hε : 0 < ε) {μ : Measure X} {ν : Measure Y}
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν]
+    (hconn : IsConnected μ.support ∨ IsConnected ν.support)
+    {φ φ' : X → ℝ} {ψ ψ' : Y → ℝ} (hφ : IsBoundedMeasurable φ) (hψ : IsBoundedMeasurable ψ)
+    (hφ' : IsBoundedMeasurable φ') (hψ' : IsBoundedMeasurable ψ')
+    (hmax : ∀ φ' ψ', IsBoundedMeasurable φ' → IsBoundedMeasurable ψ' →
+      regularizedDualValue h ε c μ ν φ' ψ' ≤ regularizedDualValue h ε c μ ν φ ψ)
+    (hmax' : regularizedDualValue h ε c μ ν φ' ψ' = regularizedDualValue h ε c μ ν φ ψ) :
+    ∃ a : ℝ, φ' =ᵐ[μ] (fun x ↦ φ x + a) ∧ ψ' =ᵐ[ν] (fun y ↦ ψ y - a) := by
   sorry
 
 end Polish
