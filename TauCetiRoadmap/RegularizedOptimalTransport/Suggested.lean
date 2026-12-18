@@ -103,7 +103,10 @@ structure IsRegularizedOptimal (h : ℝ → ℝ) (ε : ℝ≥0) (c : X × Y → 
       regularizedTransportCost h ε c μ ν P lb
 
 /-- Pinned conventions, §2.1. The dual value of bounded measurable potentials `φ`, `ψ` for a
-bounded measurable real cost, with `P = μ ⊗ ν`. -/
+bounded measurable real cost, with `P = μ ⊗ ν`. At `ε = 0` the body is
+`∫ φ dμ + ∫ ψ dν` (`x / 0 = 0`), a junk value: `regularizedDualValue_klFun`, `_gauge` and
+`_congr_ae` hold for every `ε` and say nothing at `ε = 0`; every other statement assumes
+`0 < ε`. -/
 def regularizedDualValue (h : ℝ → ℝ) (ε : ℝ≥0) (c : X × Y → ℝ) (μ : Measure X) (ν : Measure Y)
     (φ : X → ℝ) (ψ : Y → ℝ) : ℝ :=
   kantorovichDualValue μ ν φ ψ -
@@ -291,6 +294,20 @@ theorem penaltyDerivZero_eq_derivWithin (hne : penaltyDerivZero h ≠ ⊥) :
     penaltyDerivZero h = ((derivWithin h (Ioi 0) 0 : ℝ) : EReal) := by
   sorry
 
+include hconv hcont h1 hsl hsc in
+/-- 0.1 For `h` also differentiable on `(0, ∞)`, `(h*)'` inverts `h'` there:
+`(h*)'(h'(t)) = t` for `t > 0`, the composition not stated in `penaltyConjDeriv_inverse`. -/
+theorem penaltyConjDeriv_deriv (hdiff : ∀ t, 0 < t → DifferentiableAt ℝ h t) {t : ℝ}
+    (ht : 0 < t) : penaltyConjDeriv h (deriv h t) = t := by
+  sorry
+
+include hconv hcont h1 in
+/-- 0.1 For a penalty function with `h'(0) ≠ ⊥`, `h` has right derivative `h'(0)` at `0`, so
+`penaltyDerivZero_eq_derivWithin` does not hold through the junk value of `derivWithin`. -/
+theorem hasDerivWithinAt_penaltyDerivZero (hne : penaltyDerivZero h ≠ ⊥) :
+    HasDerivWithinAt h (penaltyDerivZero h).toReal (Ioi 0) 0 := by
+  sorry
+
 /-- 0.1 The conjugate of `klFun` is `exp s - 1`, with `(h*)'(s) = exp s`. -/
 theorem penaltyConj_klFun (s : ℝ) :
     penaltyConj klFun s = Real.exp s - 1 ∧ penaltyConjDeriv klFun s = Real.exp s := by
@@ -301,7 +318,7 @@ theorem penaltyDerivZero_klFun : penaltyDerivZero klFun = ⊥ := by
   sorry
 
 /-- 0.1 The conjugate of `quadPenalty`: `s + s²/2` for `s ≥ -1` and `-1/2` for `s ≤ -1`;
-`(h*)'(s) = max (1 + s) 0`; the right derivative at `0` is `-1`. -/
+`(h*)'(s) = max (1 + s) 0`. -/
 theorem penaltyConj_quadPenalty (s : ℝ) :
     penaltyConj quadPenalty s = (if -1 ≤ s then s + s ^ 2 / 2 else -1 / 2) ∧
       penaltyConjDeriv quadPenalty s = max (1 + s) 0 := by
@@ -449,7 +466,8 @@ theorem densityPenalty_const_mul_h {π P : Measure Ω} [IsProbabilityMeasure π]
   sorry
 
 include hconv hcont h1 hsc in
-/-- 0.2 For strictly convex `h`: `densityPenalty h π P = 0 ↔ π = P`. -/
+/-- 0.2 For strictly convex `h`: `densityPenalty h π P = 0 ↔ π = P`. `hconv` follows from
+`hsc`. -/
 theorem densityPenalty_eq_zero_iff {π P : Measure Ω} [IsProbabilityMeasure π]
     [IsProbabilityMeasure P] : densityPenalty h π P = 0 ↔ π = P := by
   sorry
@@ -457,7 +475,8 @@ theorem densityPenalty_eq_zero_iff {π P : Measure Ω} [IsProbabilityMeasure π]
 include hconv hcont h1 hsl hsc in
 /-- 0.2 For strictly convex `h`, `π ↦ densityPenalty h π P` is strictly convex on the convex
 set of probability measures at which it is finite (convexity with `ℝ≥0` scalars, the scalars of
-`Measure Ω`; the set is convex because `a + b = 1`). -/
+`Measure Ω`; the set is convex because `a + b = 1`). `hconv` follows from `hsc`, and `hsl` is
+not needed. -/
 theorem strictConvexOn_densityPenalty (P : Measure Ω) [IsProbabilityMeasure P] :
     StrictConvexOn ℝ≥0 {π : Measure Ω | IsProbabilityMeasure π ∧ densityPenalty h π P ≠ ∞}
       (fun π ↦ densityPenalty h π P) := by
@@ -564,12 +583,12 @@ theorem isCoupling_mixture {μ : Measure X} {ν : Measure Y} {π₁ π₂ : Meas
 
 /-- 1.1 The affine identity: for real `0 ≤ t ≤ 1` the cost of the mixture
 `πₜ = ofReal t • π₁ + ofReal (1 - t) • π₂` is `t` times that of `π₁` plus `1 - t` times that of
-`π₂`; the coupling proof of `πₜ` is `isCoupling_mixture`. -/
+`π₂`; the coupling proof of `πₜ` is a hypothesis, `hmix`; `isCoupling_mixture` provides it. -/
 theorem planCostBddBelow_affine {c : X × Y → EReal} {μ : Measure X} {ν : Measure Y}
     (lb : IntegrableSplitLowerBound c μ ν) {π₁ π₂ : Measure (X × Y)}
-    (hπ₁ : IsCoupling π₁ μ ν) (hπ₂ : IsCoupling π₂ μ ν) {t : ℝ} (ht₀ : 0 ≤ t) (ht₁ : t ≤ 1) :
-    planCostBddBelow (ENNReal.ofReal t • π₁ + ENNReal.ofReal (1 - t) • π₂)
-        (isCoupling_mixture hπ₁ hπ₂ ht₀ ht₁) lb =
+    (hπ₁ : IsCoupling π₁ μ ν) (hπ₂ : IsCoupling π₂ μ ν) {t : ℝ} (ht₀ : 0 ≤ t) (ht₁ : t ≤ 1)
+    (hmix : IsCoupling (ENNReal.ofReal t • π₁ + ENNReal.ofReal (1 - t) • π₂) μ ν) :
+    planCostBddBelow (ENNReal.ofReal t • π₁ + ENNReal.ofReal (1 - t) • π₂) hmix lb =
       (t : EReal) * planCostBddBelow π₁ hπ₁ lb +
         ((1 - t : ℝ) : EReal) * planCostBddBelow π₂ hπ₂ lb := by
   sorry
@@ -712,7 +731,8 @@ theorem regularizedTransportCost_zero_cost (ε : ℝ≥0) (μ : Measure X) (ν :
 
 include hconv hcont h1 hsl hsc in
 /-- 1.2 Uniqueness: for strictly convex superlinear `h`, probability measures `P`, `μ`,
-`ν`, `ε > 0` and value less than `⊤`, at most one coupling is optimal. -/
+`ν`, `ε > 0` and value less than `⊤`, at most one coupling is optimal. `hconv` follows from
+`hsc`, and `hsl` is not needed. -/
 theorem IsRegularizedOptimal.unique {c : X × Y → EReal} {ε : ℝ≥0} (hε : 0 < ε)
     {μ : Measure X} {ν : Measure Y} {P : Measure (X × Y)} [IsProbabilityMeasure P]
     [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] (lb : IntegrableSplitLowerBound c μ ν)
@@ -801,7 +821,8 @@ theorem regularizedDualValue_le_objective {c : X × Y → ℝ} (hc : IsBoundedMe
 include hconv hcont h1 hsl hsc in
 /-- 2.1 The equality case of weak duality: for a coupling of finite penalty, equality holds
 exactly when `π = (μ ⊗ ν).withDensity ((h*)' ∘ ((φ ⊕ ψ - c)/ε))` (Di Marino–Gerolin,
-Proposition 3.5). -/
+Proposition 3.5). `hconv` follows from `hsc`. It does not say that
+`potentialPlan h ε c μ ν φ ψ` is a coupling; `isMax_regularizedDualValue_tfae` (§2.3) does. -/
 theorem regularizedDualValue_eq_objective_iff {c : X × Y → ℝ} (hc : IsBoundedMeasurable c)
     {ε : ℝ≥0} (hε : 0 < ε) {μ : Measure X} {ν : Measure Y} [IsProbabilityMeasure μ]
     [IsProbabilityMeasure ν] {φ : X → ℝ} {ψ : Y → ℝ} (hφ : IsBoundedMeasurable φ)
