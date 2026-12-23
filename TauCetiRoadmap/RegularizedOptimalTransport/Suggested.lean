@@ -2126,6 +2126,41 @@ theorem quadratic_errorBound_and_polyakLojasiewicz (hd : 1 ≤ d) {μ ν : Measu
 
 end Euclidean
 
+
+/-- 8.2 The quadratic bound (PL paper, (50)): for a measurable cost in `L²(μ ⊗ ν)` and `f`, `g`,
+`u`, `v` in `L²`, with `DΓ(f, g)(u, v) = ∫ u D₁ dμ + ∫ v D₂ dν`, `(D₁, D₂)` the
+`quadraticDualGradient`, `0 ≥ Γ(f + u, g + v) - Γ(f, g) - DΓ(f, g)(u, v) ≥ -(1/ε) ‖(u, v)‖²`,
+`‖(u, v)‖² = ‖u‖²_{L²(μ)} + ‖v‖²_{L²(ν)}`. -/
+theorem quadraticDualValue_quadratic_bound {μ : Measure X} {ν : Measure Y}
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] {c : X × Y → ℝ} (hc : Measurable c)
+    (hc2 : MemLp c 2 (μ.prod ν)) {ε : ℝ≥0} (hε : 0 < ε) {f u : X → ℝ} {g v : Y → ℝ}
+    (hf : MemLp f 2 μ) (hu : MemLp u 2 μ) (hg : MemLp g 2 ν) (hv : MemLp v 2 ν) :
+    let Γ : (X → ℝ) → (Y → ℝ) → ℝ := fun f g ↦ (quadraticDualValue ε c μ ν μ ν f g).toReal
+    let DΓ : ℝ := ∫ x, u x * (quadraticDualGradient ε c μ ν f g).1 x ∂μ +
+      ∫ y, v y * (quadraticDualGradient ε c μ ν f g).2 y ∂ν
+    Γ (f + u) (g + v) - Γ f g - DΓ ≤ 0 ∧
+      -(1 / (ε : ℝ)) * ((eLpNorm u 2 μ).toReal ^ 2 + (eLpNorm v 2 ν).toReal ^ 2) ≤
+        Γ (f + u) (g + v) - Γ f g - DΓ := by
+  sorry
+
+/-- 8.2 `Γ` is Fréchet differentiable on `WithLp 2 (Lp ℝ 2 μ × Lp ℝ 2 ν)` and its gradient is the
+class of `quadraticDualGradient`; it vanishes exactly when the two first-order conditions hold
+almost everywhere. -/
+theorem hasGradientAt_quadraticDualValue {μ : Measure X} {ν : Measure Y}
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] {c : X × Y → ℝ} (hc : Measurable c)
+    (hc2 : MemLp c 2 (μ.prod ν)) {ε : ℝ≥0} (hε : 0 < ε) {f : X → ℝ} {g : Y → ℝ}
+    (hf : MemLp f 2 μ) (hg : MemLp g 2 ν) :
+    ∃ (h₁ : MemLp (quadraticDualGradient ε c μ ν f g).1 2 μ)
+      (h₂ : MemLp (quadraticDualGradient ε c μ ν f g).2 2 ν),
+      HasGradientAt (fun u : WithLp 2 (Lp ℝ 2 μ × Lp ℝ 2 ν) ↦
+          (quadraticDualValue ε c μ ν μ ν ((WithLp.ofLp u).1 : X → ℝ)
+            ((WithLp.ofLp u).2 : Y → ℝ)).toReal)
+        (WithLp.toLp 2 (h₁.toLp _, h₂.toLp _)) (WithLp.toLp 2 (hf.toLp _, hg.toLp _)) ∧
+      ((WithLp.toLp 2 (h₁.toLp _, h₂.toLp _) : WithLp 2 (Lp ℝ 2 μ × Lp ℝ 2 ν)) = 0 ↔
+        (∀ᵐ x ∂μ, ∫ y, max (f x + g y - c (x, y)) 0 ∂ν = ε) ∧
+          ∀ᵐ y ∂ν, ∫ x, max (f x + g y - c (x, y)) 0 ∂μ = ε) := by
+  sorry
+
 end Layer8
 
 /-! ## Layer 9: algorithms for quadratic regularization -/
@@ -2186,6 +2221,12 @@ theorem regularizedSemiDualObjective_transform_eq {ε : ℝ≥0} (hε : 0 < ε)
       ∑ i, a i * penaltyConjDeriv h
           ((f i + sInf {t : ℝ | 1 ≤ ∑ i, a i * penaltyConjDeriv h ((f i + t - C i j) / ε)} -
             C i j) / ε) = 1 := by
+  sorry
+
+include hconv hcont h1 hsl hsc hdiff in
+/-- 9.4 For `h` strongly convex on `[0, ∞)` with modulus `m > 0`, `(h*)'` is `(1/m)`-Lipschitz. -/
+theorem lipschitzWith_penaltyConjDeriv {m : ℝ} (hm : 0 < m) (hstr : StrongConvexOn (Ici 0) m h) :
+    LipschitzWith (Real.toNNReal (1 / m)) (penaltyConjDeriv h) := by
   sorry
 
 section FirstOrder
@@ -2781,6 +2822,71 @@ theorem eq_iff_threshold {S : Finset V} (hS : S.Nonempty) (c : V) {xstar : V}
     xη = xstar ↔ ∀ x ∈ S, 2 * ⟪xstar, xstar - x⟫ ≤ η * ⟪c, x - xstar⟫ := by
   sorry
 
+/-- 11.1 `x^η` is unique and is the projection of `-ηc/2` onto `P = convexHull ℝ S`
+(González-Sanz–Nutz, linear programs paper, Lemma 2.1). -/
+theorem existsUnique_isMinOn_inner_add_sq {S : Finset V} (hS : S.Nonempty) (c : V) {η : ℝ}
+    (hη : 0 < η) :
+    ∃! x, x ∈ convexHull ℝ (S : Set V) ∧
+      IsMinOn (fun y ↦ ⟪c, y⟫ + ‖y‖ ^ 2 / η) (convexHull ℝ (S : Set V)) x ∧
+      ∀ y ∈ convexHull ℝ (S : Set V), ‖x - (-(η / 2) • c)‖ ≤ ‖y - (-(η / 2) • c)‖ := by
+  sorry
+
+/-- 11.1 `⟨c, x^η - x*⟩ ≤ (‖x*‖² - ‖x^η‖² - ‖x* - x^η‖²)/η` (Lemma 2.2), and
+`‖x^η - x₀‖ ≤ ‖c‖ η/2` for `x₀` the projection of `0` onto `P` (Proposition 2.7). -/
+theorem inner_sub_le_and_norm_sub_le {S : Finset V} (hS : S.Nonempty) (c : V) {xstar : V}
+    (hxstar : xstar ∈ convexHull ℝ (S : Set V) ∧
+      IsMinOn (fun x ↦ ⟪c, x⟫) (convexHull ℝ (S : Set V)) xstar)
+    (hleast : ∀ x ∈ convexHull ℝ (S : Set V),
+      IsMinOn (fun y ↦ ⟪c, y⟫) (convexHull ℝ (S : Set V)) x → ‖xstar‖ ≤ ‖x‖)
+    {η : ℝ} (hη : 0 < η) {xη : V}
+    (hxη : xη ∈ convexHull ℝ (S : Set V) ∧
+      IsMinOn (fun x ↦ ⟪c, x⟫ + ‖x‖ ^ 2 / η) (convexHull ℝ (S : Set V)) xη)
+    {x₀ : V} (hx₀ : x₀ ∈ convexHull ℝ (S : Set V) ∧ IsMinOn norm (convexHull ℝ (S : Set V)) x₀) :
+    ⟪c, xη - xstar⟫ ≤ (‖xstar‖ ^ 2 - ‖xη‖ ^ 2 - ‖xstar - xη‖ ^ 2) / η ∧
+      ‖xη - x₀‖ ≤ ‖c‖ * η / 2 := by
+  sorry
+
+/-- 11.1 Stationary convergence and the last segment (Lemma 2.4 and Theorem 2.5(b)), for a family
+`x η` of the minimizers `x^η`: `η ↦ x^η` is affine on each interval of a finite partition
+`0 = t₀ < ⋯ < t_N` of `(0, t_N]` and equal to `x*` from `t_N` on; and if the threshold `η* > 0`
+(written through its characterization `x^η = x* ↔ η* ≤ η`, Theorem 2.5(a)), `η₀ < η*` and
+`η ↦ x^η` is affine on `[η₀, η*]`, then for `η ∈ [η₀, η*)`,
+`⟨c, x^η - x*⟩ ≤ (η* - η) ⟨c, x^{η₀} - x*⟩²/(2 ‖x* - x^{η₀}‖²) ≤ (η* - η) ‖c‖²/2`. -/
+theorem piecewiseAffine_and_lastSegment {S : Finset V} (hS : S.Nonempty) (c : V) {xstar : V}
+    (hxstar : xstar ∈ convexHull ℝ (S : Set V) ∧
+      IsMinOn (fun x ↦ ⟪c, x⟫) (convexHull ℝ (S : Set V)) xstar)
+    (hleast : ∀ x ∈ convexHull ℝ (S : Set V),
+      IsMinOn (fun y ↦ ⟪c, y⟫) (convexHull ℝ (S : Set V)) x → ‖xstar‖ ≤ ‖x‖)
+    {x : ℝ → V} (hx : ∀ η, 0 < η → x η ∈ convexHull ℝ (S : Set V) ∧
+      IsMinOn (fun y ↦ ⟪c, y⟫ + ‖y‖ ^ 2 / η) (convexHull ℝ (S : Set V)) (x η)) :
+    (∃ (N : ℕ) (t : Fin (N + 1) → ℝ), StrictMono t ∧ t 0 = 0 ∧
+      (∀ k : Fin N, ∃ u w : V, ∀ η ∈ Icc (t k.castSucc) (t k.succ), 0 < η → x η = u + η • w) ∧
+      ∀ η, t (Fin.last N) ≤ η → 0 < η → x η = xstar) ∧
+    ∀ ηstar η₀ : ℝ, 0 < ηstar → (∀ η, 0 < η → (x η = xstar ↔ ηstar ≤ η)) → 0 < η₀ →
+      η₀ < ηstar → (∃ u w : V, ∀ η ∈ Icc η₀ ηstar, x η = u + η • w) →
+      ∀ η ∈ Ico η₀ ηstar,
+        ⟪c, x η - xstar⟫ ≤ (ηstar - η) * ⟪c, x η₀ - xstar⟫ ^ 2 / (2 * ‖xstar - x η₀‖ ^ 2) ∧
+          (ηstar - η) * ⟪c, x η₀ - xstar⟫ ^ 2 / (2 * ‖xstar - x η₀‖ ^ 2) ≤
+            (ηstar - η) * ‖c‖ ^ 2 / 2 := by
+  sorry
+
+open scoped Classical in
+/-- 11.1 The bound on the threshold (Corollary 2.6): when `S ⊄ M`, `M` the minimizers of
+`⟨c, ·⟩` on `P`, `η* = 2 max_{x ∈ S \ M} ⟨x*, x* - x⟩/⟨c, x - x*⟩ ≤ 2BD/Δ`, with
+`B = sup_{x ∈ P} ‖x‖`, `D = diam P` and `Δ = min_{x ∈ S \ M} ⟨c, x - x*⟩`. -/
+theorem threshold_le {S : Finset V} (c : V) {xstar : V}
+    (hxstar : xstar ∈ convexHull ℝ (S : Set V) ∧
+      IsMinOn (fun x ↦ ⟪c, x⟫) (convexHull ℝ (S : Set V)) xstar)
+    (hleast : ∀ x ∈ convexHull ℝ (S : Set V),
+      IsMinOn (fun y ↦ ⟪c, y⟫) (convexHull ℝ (S : Set V)) x → ‖xstar‖ ≤ ‖x‖)
+    (hSM : (S.filter fun x ↦ ¬ IsMinOn (fun y ↦ ⟪c, y⟫) (convexHull ℝ (S : Set V)) x).Nonempty) :
+    2 * (S.filter fun x ↦ ¬ IsMinOn (fun y ↦ ⟪c, y⟫) (convexHull ℝ (S : Set V)) x).sup' hSM
+        (fun x ↦ ⟪xstar, xstar - x⟫ / ⟪c, x - xstar⟫) ≤
+      2 * (⨆ x ∈ convexHull ℝ (S : Set V), ‖x‖) * Metric.diam (convexHull ℝ (S : Set V)) /
+        (S.filter fun x ↦ ¬ IsMinOn (fun y ↦ ⟪c, y⟫) (convexHull ℝ (S : Set V)) x).inf' hSM
+          (fun x ↦ ⟪c, x - xstar⟫) := by
+  sorry
+
 end Abstract
 
 variable {ι κ : Type*} [Fintype ι] [Fintype κ]
@@ -2805,6 +2911,49 @@ theorem transportPolytope_eq_convexHull_extremePoints {a : ι → ℝ} {b : κ �
         _root_.Matrix.transportPolytope a b := by
   sorry
 
+
+/-- 11.1 The finite problem for `quadPenalty` as such a program: on the polytope,
+`regularizedObjective quadPenalty ε C a b π = ⟨c, π⟩_w + ‖π‖²_w/η - ε/2` with
+`⟨x, y⟩_w = ∑ x_ij y_ij/(a_i b_j)`, `c_ij = a_i b_j C_ij` and `η = 2/ε`, written out in
+coordinates (the weighted inner product is not an instance on matrices). -/
+theorem regularizedObjective_quadPenalty_eq {ε : ℝ≥0} (C : _root_.Matrix ι κ ℝ) {a : ι → ℝ}
+    {b : κ → ℝ} (ha : ∀ i, 0 < a i) (hb : ∀ j, 0 < b j) (ha1 : ∑ i, a i = 1)
+    (hb1 : ∑ j, b j = 1) {π : _root_.Matrix ι κ ℝ} (hπ : π ∈ _root_.Matrix.transportPolytope a b) :
+    Matrix.regularizedObjective quadPenalty ε C a b π =
+      ∑ i, ∑ j, (a i * b j * C i j) * π i j / (a i * b j) +
+        (ε / 2) * ∑ i, ∑ j, π i j ^ 2 / (a i * b j) - ε / 2 := by
+  sorry
+
+/-- 11.1 The transport statements (extending González-Sanz–Nutz, Proposition 3.1): for positive
+weights of mass `1`, `ε > 0` and `π*(C)` the minimizer of §3.1 for `quadPenalty`: `π*(C)` is
+optimal for the unregularized problem exactly when it is the optimal plan `x*` of least
+`‖·‖_w`; this holds for every `ε > 0` when every extreme point of the polytope is optimal, and
+otherwise exactly when `ε ≤ 2/η*` for a threshold `η* > 0`; and
+`‖π*(C) - a ⊗ b‖_w ≤ ‖c‖_w/ε`, `‖c‖²_w = ∑ a_i b_j C_ij²`. -/
+theorem quadPenalty_sparsity (C : _root_.Matrix ι κ ℝ) {a : ι → ℝ} {b : κ → ℝ}
+    (ha : ∀ i, 0 < a i) (hb : ∀ j, 0 < b j) (ha1 : ∑ i, a i = 1) (hb1 : ∑ j, b j = 1)
+    {πs : ℝ≥0 → _root_.Matrix ι κ ℝ}
+    (hπs : ∀ ε, 0 < ε → πs ε ∈ _root_.Matrix.transportPolytope a b ∧
+      Matrix.regularizedObjective quadPenalty ε C a b (πs ε) =
+        Matrix.regularizedValue quadPenalty ε C a b)
+    {xstar : _root_.Matrix ι κ ℝ}
+    (hxstar : xstar ∈ _root_.Matrix.transportPolytope a b ∧
+      IsMinOn (fun π ↦ ∑ i, ∑ j, C i j * π i j) (_root_.Matrix.transportPolytope a b) xstar)
+    (hleast : ∀ π ∈ _root_.Matrix.transportPolytope a b,
+      IsMinOn (fun π ↦ ∑ i, ∑ j, C i j * π i j) (_root_.Matrix.transportPolytope a b) π →
+        ∑ i, ∑ j, xstar i j ^ 2 / (a i * b j) ≤ ∑ i, ∑ j, π i j ^ 2 / (a i * b j)) :
+    (∀ ε, 0 < ε →
+      (IsMinOn (fun π ↦ ∑ i, ∑ j, C i j * π i j) (_root_.Matrix.transportPolytope a b) (πs ε) ↔
+        πs ε = xstar)) ∧
+    ((∀ π ∈ extremePoints ℝ (_root_.Matrix.transportPolytope a b),
+        IsMinOn (fun π ↦ ∑ i, ∑ j, C i j * π i j) (_root_.Matrix.transportPolytope a b) π) →
+      ∀ ε, 0 < ε → πs ε = xstar) ∧
+    (¬ (∀ π ∈ extremePoints ℝ (_root_.Matrix.transportPolytope a b),
+        IsMinOn (fun π ↦ ∑ i, ∑ j, C i j * π i j) (_root_.Matrix.transportPolytope a b) π) →
+      ∃ ηstar : ℝ, 0 < ηstar ∧ ∀ ε, 0 < ε → (πs ε = xstar ↔ (ε : ℝ) ≤ 2 / ηstar)) ∧
+    ∀ ε, 0 < ε → √(∑ i, ∑ j, (πs ε i j - a i * b j) ^ 2 / (a i * b j)) ≤
+      √(∑ i, ∑ j, a i * b j * C i j ^ 2) / ε := by
+  sorry
 
 section Brenier
 
