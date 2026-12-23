@@ -19,11 +19,7 @@ import TauCeti.MeasureTheory.OptimalTransport.Stability
 import TauCeti.Topology.Semicontinuity.GammaConvergence
 import TauCeti.MeasureTheory.OptimalTransport.Wasserstein.Basic
 import TauCeti.Probability.Process.EmpiricalMeasure
-import TauCeti.Probability.Concentration.EfronStein
-import TauCeti.Probability.McDiarmid.Basic
-import TauCeti.Probability.McDiarmid.Independent
 import TauCeti.Analysis.Convex.Polyhedron.Extreme
-import TauCeti.Analysis.Convex.MinkowskiCaratheodory
 import TauCetiRoadmap.FirstOrderOptimization.Suggested
 
 /-!
@@ -49,6 +45,20 @@ Tau Ceti's couplings `TauCeti.IsCoupling` and `TauCeti.Coupling`, the signed int
 `TauCeti.dynamicSchroedingerValue`, the finite matrices `Matrix.transportPolytope`,
 proportional fitting `MeasureTheory.Measure.fitLaw` and
 `MeasureTheory.Measure.proportionalFitting`, and Γ-convergence `TauCeti.TendstoGamma`.
+
+Layers 8–12, §3.5 and §§5.5–5.7 add Mathlib's conditional measure `ProbabilityTheory.cond`,
+`essInf`, `StrongConvexOn`, `Metric.diam`, `Metric.infDist`, `Metric.hausdorffDist`,
+`convexHull` and `Set.extremePoints`, `ProbabilityTheory.variance`,
+`ProbabilityTheory.HasSubgaussianMGF`, `Measure.pi`, `MeasureTheory.Lp`, `eLpNorm`,
+`SignedMeasure.totalVariation`, `EuclideanSpace` and `WithLp` (the Euclidean metric of `E × E`,
+the metric `(d_X^p + d_Y^p)^{1/p}` of §10.1, and the Hilbert space `WithLp 2 (Lp ℝ 2 μ × Lp ℝ 2 ν)`
+of §9.1), `LipschitzWith`, `HasFDerivAt` and `HasGradientAt`; Tau Ceti's Wasserstein distance
+`TauCeti.wassersteinEDist`, the empirical measure `TauCeti.Probability.empiricalMeasureOfFintype`
+and the polyhedra `TauCeti.polyhedron`; and `LipschitzSmoothWith` and `gradientDescent` from the
+roadmap file `TauCetiRoadmap.FirstOrderOptimization.Suggested`, which is imported. The README's
+proof suppliers of these sections (`TauCeti.Probability.efronStein`, McDiarmid's inequality,
+`TauCeti.finite_extremePoints_polyhedron`, `IsCompact.convexHull_extremePoints`) occur in no
+statement and are not imported.
 -/
 
 open MeasureTheory InformationTheory Set Filter TauCeti
