@@ -2005,6 +2005,125 @@ def quadraticDualGradient (ε : ℝ≥0) (c : X × Y → ℝ) (μ : Measure X) (
   (fun x ↦ 1 - (1 / (ε : ℝ)) * ∫ y, max (f x + g y - c (x, y)) 0 ∂ν,
     fun y ↦ 1 - (1 / (ε : ℝ)) * ∫ x, max (f x + g y - c (x, y)) 0 ∂μ)
 
+
+section Euclidean
+
+variable {d : ℕ}
+
+local notation "E" => EuclideanSpace ℝ (Fin d)
+
+/-- 8.1 Potentials on Euclidean data (González-Sanz–Nutz, stability paper, Proposition 2.2):
+for marginals of finite second moment, an `L`-Lipschitz cost for the Euclidean metric of
+`WithLp 2 (E × E)` and `ε > 0`: strong duality `QOT_ε = C_ε + ε/2 = sup Γ` over `L²(μ) × L²(ν)`,
+`Γ(f, g) = (quadraticDualValue ε c μ ν μ ν f g).toReal`; and there are `L`-Lipschitz potentials
+satisfying the first-order conditions at every point, maximizing `Γ`, such that the optimal
+coupling has density `(f ⊕ g - c)₊/ε` against `μ ⊗ ν`. -/
+theorem exists_lipschitz_quadratic_potentials {μ ν : Measure E} [IsProbabilityMeasure μ]
+    [IsProbabilityMeasure ν] (hμ : MemLp (fun x : E ↦ x) 2 μ) (hν : MemLp (fun y : E ↦ y) 2 ν)
+    {c : E × E → ℝ} {L : ℝ≥0} (hc : LipschitzWith L fun z : WithLp 2 (E × E) ↦ c (WithLp.ofLp z))
+    (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν) {ε : ℝ≥0} (hε : 0 < ε) :
+    (regularizedTransportCost quadPenalty ε (fun z ↦ (c z : EReal)) μ ν (μ.prod ν) lb).toReal +
+        ε / 2 =
+      ⨆ p : {p : (E → ℝ) × (E → ℝ) // MemLp p.1 2 μ ∧ MemLp p.2 2 ν},
+        (quadraticDualValue ε c μ ν μ ν p.1.1 p.1.2).toReal ∧
+    ∃ f g : E → ℝ, LipschitzWith L f ∧ LipschitzWith L g ∧
+      (∀ x, ∫ y, max (f x + g y - c (x, y)) 0 ∂ν = ε) ∧
+      (∀ y, ∫ x, max (f x + g y - c (x, y)) 0 ∂μ = ε) ∧
+      (quadraticDualValue ε c μ ν μ ν f g).toReal =
+        (regularizedTransportCost quadPenalty ε (fun z ↦ (c z : EReal)) μ ν (μ.prod ν) lb).toReal +
+          ε / 2 ∧
+      ∀ π : Measure (E × E),
+        IsRegularizedOptimal quadPenalty ε (fun z ↦ (c z : EReal)) π μ ν (μ.prod ν) lb →
+          (fun z ↦ (π.rnDeriv (μ.prod ν) z).toReal) =ᵐ[μ.prod ν]
+            fun z ↦ max (f z.1 + g z.2 - c z) 0 / ε := by
+  sorry
+
+/-- 8.1 The support of the optimal coupling is the closure of
+`{(x, y) ∈ Ω_μ × Ω_ν : f(x) + g(y) > c(x, y)}`, for Lipschitz potentials satisfying the first-order
+conditions everywhere. -/
+theorem support_eq_closure_of_quadratic_potentials {μ ν : Measure E} [IsProbabilityMeasure μ]
+    [IsProbabilityMeasure ν] (hμ : MemLp (fun x : E ↦ x) 2 μ) (hν : MemLp (fun y : E ↦ y) 2 ν)
+    {c : E × E → ℝ} {L : ℝ≥0} (hc : LipschitzWith L fun z : WithLp 2 (E × E) ↦ c (WithLp.ofLp z))
+    (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν) {ε : ℝ≥0} (hε : 0 < ε)
+    {f g : E → ℝ} (hf : LipschitzWith L f) (hg : LipschitzWith L g)
+    (hfoc₁ : ∀ x, ∫ y, max (f x + g y - c (x, y)) 0 ∂ν = ε)
+    (hfoc₂ : ∀ y, ∫ x, max (f x + g y - c (x, y)) 0 ∂μ = ε) {π : Measure (E × E)}
+    (hπ : IsRegularizedOptimal quadPenalty ε (fun z ↦ (c z : EReal)) π μ ν (μ.prod ν) lb) :
+    π.support = closure {z : E × E | z.1 ∈ μ.support ∧ z.2 ∈ ν.support ∧ c z < f z.1 + g z.2} := by
+  sorry
+
+/-- 8.1 Under (E), written as hypotheses (item 1: `Ω_μ` convex and compact, `μ ≪ volume` with
+density in `[λ, Λ]` almost everywhere on `Ω_μ`; item 2: `Ω_ν` compact; item 3: `c` `L`-Lipschitz
+for the Euclidean metric of `E × E`, `L > 0`): Lipschitz potentials with the first-order
+conditions are unique up to `(f + a, g - a)` on the supports; a ball constant `δ_μ ∈ (0, 1]`
+exists; and `q_ν(r) = inf_{y ∈ Ω_ν} ν(B_r(y)) > 0` for every `r > 0`. -/
+theorem quadratic_potentials_unique_and_ball_constant (hd : 1 ≤ d) {μ ν : Measure E}
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] {lam Lam : ℝ} (hlam : 0 < lam)
+    (hlamLam : lam ≤ Lam) (hμconv : Convex ℝ μ.support) (hμcpt : IsCompact μ.support)
+    (hμac : μ ≪ volume)
+    (hdens : ∀ᵐ x ∂(volume : Measure E), x ∈ μ.support →
+      lam ≤ (μ.rnDeriv volume x).toReal ∧ (μ.rnDeriv volume x).toReal ≤ Lam)
+    (hνcpt : IsCompact ν.support) {c : E × E → ℝ} {L : ℝ≥0} (hL : 0 < L)
+    (hc : LipschitzWith L fun z : WithLp 2 (E × E) ↦ c (WithLp.ofLp z)) {ε : ℝ≥0} (hε : 0 < ε) :
+    (∀ f g f' g' : E → ℝ, LipschitzWith L f → LipschitzWith L g → LipschitzWith L f' →
+      LipschitzWith L g' →
+      (∀ x, ∫ y, max (f x + g y - c (x, y)) 0 ∂ν = ε) →
+      (∀ y, ∫ x, max (f x + g y - c (x, y)) 0 ∂μ = ε) →
+      (∀ x, ∫ y, max (f' x + g' y - c (x, y)) 0 ∂ν = ε) →
+      (∀ y, ∫ x, max (f' x + g' y - c (x, y)) 0 ∂μ = ε) →
+      ∃ a : ℝ, (∀ x ∈ μ.support, f' x = f x + a) ∧ ∀ y ∈ ν.support, g' y = g y - a) ∧
+    (∃ δμ : ℝ, 0 < δμ ∧ δμ ≤ 1 ∧ ∀ x ∈ μ.support, ∀ r : ℝ, 0 < r →
+      δμ * min (r ^ d) 1 ≤ (μ (Metric.ball x r)).toReal) ∧
+    ∀ r : ℝ, 0 < r → 0 < ⨅ y ∈ ν.support, (ν (Metric.ball y r)).toReal := by
+  sorry
+
+/-- 8.3 A nonlocal Poincaré inequality on convex sets (PL paper, Lemma 3.3): for a bounded convex
+measurable `Ω ⊆ E`, `ϱ > 0` and `h ∈ L²(Ω)`,
+`∫_Ω ∫_Ω (h(x) - h(z))² dz dx ≤ ⌈diam(Ω)/ϱ⌉^{d+2} ∫_Ω ∫_{B_ϱ(x) ∩ Ω} (h(x) - h(z))² dz dx`. -/
+theorem integral_sq_sub_le_nonlocal {Ω : Set E} (hΩ : Bornology.IsBounded Ω)
+    (hΩc : Convex ℝ Ω) (hΩm : MeasurableSet Ω) {ϱ : ℝ} (hϱ : 0 < ϱ) {u : E → ℝ}
+    (hu : MemLp u 2 (volume.restrict Ω)) :
+    ∫ x in Ω, ∫ z in Ω, (u x - u z) ^ 2 ≤
+      (⌈Metric.diam Ω / ϱ⌉₊ : ℝ) ^ (d + 2) *
+        ∫ x in Ω, ∫ z in Metric.ball x ϱ ∩ Ω, (u x - u z) ^ 2 := by
+  sorry
+
+/-- 8.4 The error bound and the Polyak–Łojasiewicz inequality (PL paper, Theorem 2.5), under (E)
+written as hypotheses, with a ball constant `δ_μ`, Lipschitz potentials `(f*, g*)` with the
+first-order conditions, and bounded measurable `f`, `g`: with
+`γ_ε = 16 δ_μ⁻¹ max(8L/ε, 1)^d (Λ²/λ²) ⌈8L diam(Ω_μ)/ε⌉^{d+2} / q_ν(ε/(8L))`,
+`M = ‖f ⊕ g - f* ⊕ g*‖_{L^∞(μ⊗ν)}` and `‖DΓ(f, g)‖` the norm of `quadraticDualGradient` in
+`L²(μ) × L²(ν)`, `‖f ⊕ g - f* ⊕ g*‖_{L²(μ⊗ν)} ≤ γ_ε max(M, ε) ‖DΓ(f, g)‖` and
+`‖DΓ(f, g)‖² ≥ (QOT_ε - Γ(f, g))/(γ_ε max(M, ε))`, `QOT_ε = C_ε + ε/2`. -/
+theorem quadratic_errorBound_and_polyakLojasiewicz (hd : 1 ≤ d) {μ ν : Measure E}
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] {lam Lam : ℝ} (hlam : 0 < lam)
+    (hlamLam : lam ≤ Lam) (hμconv : Convex ℝ μ.support) (hμcpt : IsCompact μ.support)
+    (hμac : μ ≪ volume)
+    (hdens : ∀ᵐ x ∂(volume : Measure E), x ∈ μ.support →
+      lam ≤ (μ.rnDeriv volume x).toReal ∧ (μ.rnDeriv volume x).toReal ≤ Lam)
+    (hνcpt : IsCompact ν.support) {c : E × E → ℝ} {L : ℝ≥0} (hL : 0 < L)
+    (hc : LipschitzWith L fun z : WithLp 2 (E × E) ↦ c (WithLp.ofLp z))
+    (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν) {ε : ℝ≥0} (hε : 0 < ε)
+    {δμ : ℝ} (hδμ : 0 < δμ) (hδμ1 : δμ ≤ 1)
+    (hball : ∀ x ∈ μ.support, ∀ r : ℝ, 0 < r → δμ * min (r ^ d) 1 ≤ (μ (Metric.ball x r)).toReal)
+    {fs gs : E → ℝ} (hfs : LipschitzWith L fs) (hgs : LipschitzWith L gs)
+    (hfoc₁ : ∀ x, ∫ y, max (fs x + gs y - c (x, y)) 0 ∂ν = ε)
+    (hfoc₂ : ∀ y, ∫ x, max (fs x + gs y - c (x, y)) 0 ∂μ = ε)
+    {f g : E → ℝ} (hf : IsBoundedMeasurable f) (hg : IsBoundedMeasurable g) :
+    let γ : ℝ := 16 * δμ⁻¹ * max (8 * L / ε) 1 ^ d * (Lam ^ 2 / lam ^ 2) *
+      (⌈8 * L * Metric.diam μ.support / ε⌉₊ : ℝ) ^ (d + 2) /
+        ⨅ y ∈ ν.support, (ν (Metric.ball y (ε / (8 * L)))).toReal
+    let M : ℝ := (eLpNorm (fun z : E × E ↦ f z.1 + g z.2 - (fs z.1 + gs z.2)) ∞ (μ.prod ν)).toReal
+    let D : ℝ := √((eLpNorm (quadraticDualGradient ε c μ ν f g).1 2 μ).toReal ^ 2 +
+      (eLpNorm (quadraticDualGradient ε c μ ν f g).2 2 ν).toReal ^ 2)
+    (eLpNorm (fun z : E × E ↦ f z.1 + g z.2 - (fs z.1 + gs z.2)) 2 (μ.prod ν)).toReal ≤
+        γ * max M ε * D ∧
+      ((regularizedTransportCost quadPenalty ε (fun z ↦ (c z : EReal)) μ ν (μ.prod ν) lb).toReal +
+          ε / 2 - (quadraticDualValue ε c μ ν μ ν f g).toReal) / (γ * max M ε) ≤ D ^ 2 := by
+  sorry
+
+end Euclidean
+
 end Layer8
 
 /-! ## Layer 9: algorithms for quadratic regularization -/
