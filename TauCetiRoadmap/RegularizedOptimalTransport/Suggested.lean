@@ -2607,8 +2607,8 @@ include hconv hcont h1 hsl hC2 hlam₁ hlam₂ hh'' in
 /-- 10.1 Item 5, stability of the optimizers (Bayraktar–Eckstein–Zhang, Theorem 3.3): for
 `q ∈ [1, p]` and marginals with finite `2q`-th moments, the optimal couplings satisfy
 `W_q(π*, π̃*) ≤ 2^{1/q - 1/p} Δ + K (L Δ)^{1/(2q)}`, `Δ = W_p((μ, ν), (μ̃, ν̃))`. "`K` depends
-only on `λ₁/ε`, `λ₂/ε` and the `2q`-th moments of `μ` and `ν`" is written as a function `K` of these four
-numbers, chosen before the data (the moments are about `x₀`, `y₀`). -/
+only on `λ₁/ε`, `λ₂/ε` and the `2q`-th moments of `μ` and `ν`" is written as a function `K` of
+these four numbers, chosen before the data (the moments are about `x₀`, `y₀`). -/
 theorem wassersteinEDist_optimal_le {p q : ℝ≥0∞} [Fact (1 ≤ p)] [Fact (1 ≤ q)] (hp : p ≠ ∞)
     (hqp : q ≤ p) (x₀ : X) (y₀ : Y) :
     ∃ K : ℝ → ℝ → ℝ≥0∞ → ℝ≥0∞ → ℝ≥0∞, ∀ (μ μ' : Measure X) (ν ν' : Measure Y)
@@ -2635,6 +2635,122 @@ theorem wassersteinEDist_optimal_le {p q : ℝ≥0∞} [Fact (1 ≤ p)] [Fact (1
                 (∫⁻ y, edist y₀ y ^ (2 * q.toReal) ∂ν) *
               (ENNReal.ofReal L * (wassersteinEDist p μ μ' ^ p.toReal +
                 wassersteinEDist p ν ν' ^ p.toReal) ^ (1 / p.toReal)) ^ (1 / (2 * q.toReal)) := by
+  sorry
+
+
+section PotentialStability
+
+variable {d : ℕ}
+
+set_option hygiene false in
+local notation "E" => EuclideanSpace ℝ (Fin d)
+
+variable {μ ν μ' ν' : Measure E} [IsProbabilityMeasure μ] [IsProbabilityMeasure ν]
+  [IsProbabilityMeasure μ'] [IsProbabilityMeasure ν'] {lam Lam : ℝ}
+  {c c' : E × E → ℝ} {L : ℝ≥0} {ε ε' : ℝ≥0} {δμ : ℝ} {f g f' g' : E → ℝ}
+  (hd : 1 ≤ d) (hlam : 0 < lam) (hlamLam : lam ≤ Lam) (hμconv : Convex ℝ μ.support)
+  (hμcpt : IsCompact μ.support) (hμac : μ ≪ volume)
+  (hdens : ∀ᵐ x ∂(volume : Measure E), x ∈ μ.support →
+    lam ≤ (μ.rnDeriv volume x).toReal ∧ (μ.rnDeriv volume x).toReal ≤ Lam)
+  (hνcpt : IsCompact ν.support) (hL : 0 < L)
+  (hc : LipschitzWith L fun z : WithLp 2 (E × E) ↦ c (WithLp.ofLp z)) (hε : 0 < ε)
+  (hδμ : 0 < δμ) (hδμ1 : δμ ≤ 1)
+  (hball : ∀ x ∈ μ.support, ∀ r : ℝ, 0 < r → δμ * min (r ^ d) 1 ≤ (μ (Metric.ball x r)).toReal)
+  (hf : LipschitzWith L f) (hg : LipschitzWith L g)
+  (hfoc₁ : ∀ x, ∫ y, max (f x + g y - c (x, y)) 0 ∂ν = ε)
+  (hfoc₂ : ∀ y, ∫ x, max (f x + g y - c (x, y)) 0 ∂μ = ε)
+  (hμ' : MemLp (fun x : E ↦ x) 2 μ') (hν' : MemLp (fun y : E ↦ y) 2 ν')
+  (hc' : LipschitzWith L fun z : WithLp 2 (E × E) ↦ c' (WithLp.ofLp z)) (hε' : 0 < ε')
+  (hf' : LipschitzWith L f') (hg' : LipschitzWith L g')
+  (hfoc₁' : ∀ x, ∫ y, max (f' x + g' y - c' (x, y)) 0 ∂ν' = ε')
+  (hfoc₂' : ∀ y, ∫ x, max (f' x + g' y - c' (x, y)) 0 ∂μ' = ε')
+
+include hd hlam hlamLam hμconv hμcpt hμac hdens hνcpt hL hc hε hδμ hδμ1 hball hf hg hfoc₁ hfoc₂
+  hμ' hν' hc' hε' hf' hg' hfoc₁' hfoc₂'
+
+/-- 10.2 Lipschitz stability of the potentials (González-Sanz–Nutz, stability paper,
+Theorem 3.1): for a datum `(μ, ν, c, ε)` satisfying (E) (as hypotheses) with a ball constant
+`δ_μ` and potentials `(f, g)`, and a datum `(μ', ν', c', ε')` with finite second moments, an
+`L`-Lipschitz cost and potentials `(f', g')` (Lipschitz, with the first-order conditions), with
+`h = f ⊕ g`, `h' = f' ⊕ g'`,
+`Δ = 2L (W₁(μ, μ')² + W₁(ν, ν')²)^{1/2} + ‖c - c'‖_{L²(μ⊗ν)} + |ε - ε'|`, `W₁` the real value of
+`wassersteinEDist 1` on `E`, and `‖·‖_{Ω_μ×Ω_ν}` the supremum over `μ.support ×ˢ ν.support`:
+(i) `‖h - h'‖_{L²(μ⊗ν)} ≤ (γ_ε/ε) max(‖h - h'‖_{Ω_μ×Ω_ν}, ε) Δ`; (ii) for `δ > 0`,
+`Δ < min(δ, ε) √ϑ_δ/(2γ_ε)` implies `‖h - h'‖_{Ω_μ×Ω_ν} < δ`, with
+`ϑ_δ = δ_μ min((δ/(8L))^d, 1) q_ν(δ/(8L))`; (iii) `‖h - h'‖_{L²(μ⊗ν)} ≤ γ_ε Δ` whenever
+`Δ < ε √ϑ_ε/(2γ_ε)`. -/
+theorem quadratic_potentials_stability :
+    let γ : ℝ := 16 * δμ⁻¹ * max (8 * L / ε) 1 ^ d * (Lam ^ 2 / lam ^ 2) *
+      (⌈8 * L * Metric.diam μ.support / ε⌉₊ : ℝ) ^ (d + 2) /
+        ⨅ y ∈ ν.support, (ν (Metric.ball y (ε / (8 * L)))).toReal
+    let ϑ : ℝ → ℝ := fun δ ↦ δμ * min ((δ / (8 * L)) ^ d) 1 *
+      ⨅ y ∈ ν.support, (ν (Metric.ball y (δ / (8 * L)))).toReal
+    let Δ : ℝ := 2 * L * √((wassersteinEDist 1 μ μ').toReal ^ 2 +
+        (wassersteinEDist 1 ν ν').toReal ^ 2) +
+      (eLpNorm (fun z ↦ c z - c' z) 2 (μ.prod ν)).toReal + |(ε : ℝ) - ε'|
+    let L2 : ℝ :=
+      (eLpNorm (fun z : E × E ↦ f z.1 + g z.2 - (f' z.1 + g' z.2)) 2 (μ.prod ν)).toReal
+    let S : ℝ := ⨆ z ∈ μ.support ×ˢ ν.support, |f z.1 + g z.2 - (f' z.1 + g' z.2)|
+    L2 ≤ γ / ε * max S ε * Δ ∧
+      (∀ δ : ℝ, 0 < δ → Δ < min δ ε * √(ϑ δ) / (2 * γ) → S < δ) ∧
+      (Δ < ε * √(ϑ ε) / (2 * γ) → L2 ≤ γ * Δ) := by
+  sorry
+
+/-- 10.2 The uniform estimate (stability paper, Theorem 4.1): for sets `𝒳 ⊇ Ω_μ ∪ Ω_μ'` and
+`𝒴 ⊇ Ω_ν ∪ Ω_ν'`, with `Δ_* = 2L (W₁(μ, μ')² + W₁(ν, ν')²)^{1/2} + ‖c - c'‖_{𝒳×𝒴} + |ε - ε'|`,
+`q̂_ε = q_ν(ε/(4L))`, `κ̂_ε = δ_μ min((ε/(4L))^d, 1)` and
+`η̂_ε = min(ε√ϑ_ε/(2γ_ε), ε q̂_ε/(2(1 + γ_ε)), ε κ̂_ε/(2(1 + γ_ε)))`: if `Δ_* < η̂_ε`, then with
+`a = ∫ (g' - g) dν`, `‖f - f' - a‖_𝒳 ≤ (1 + γ_ε) q̂_ε⁻¹ Δ_*`, `‖g - g' + a‖_𝒴 ≤ (1 + γ_ε) κ̂_ε⁻¹ Δ_*`
+and `‖h - h'‖_{𝒳×𝒴} ≤ (1 + γ_ε)(q̂_ε⁻¹ + κ̂_ε⁻¹) Δ_*`. The norms are suprema over the sets. -/
+theorem quadratic_potentials_uniform_stability {𝒳 𝒴 : Set E}
+    (h𝒳 : μ.support ∪ μ'.support ⊆ 𝒳) (h𝒴 : ν.support ∪ ν'.support ⊆ 𝒴) :
+    let γ : ℝ := 16 * δμ⁻¹ * max (8 * L / ε) 1 ^ d * (Lam ^ 2 / lam ^ 2) *
+      (⌈8 * L * Metric.diam μ.support / ε⌉₊ : ℝ) ^ (d + 2) /
+        ⨅ y ∈ ν.support, (ν (Metric.ball y (ε / (8 * L)))).toReal
+    let ϑε : ℝ := δμ * min ((ε / (8 * L)) ^ d) 1 *
+      ⨅ y ∈ ν.support, (ν (Metric.ball y (ε / (8 * L)))).toReal
+    let Δs : ℝ := 2 * L * √((wassersteinEDist 1 μ μ').toReal ^ 2 +
+        (wassersteinEDist 1 ν ν').toReal ^ 2) +
+      (⨆ z ∈ 𝒳 ×ˢ 𝒴, |c z - c' z|) + |(ε : ℝ) - ε'|
+    let qh : ℝ := ⨅ y ∈ ν.support, (ν (Metric.ball y (ε / (4 * L)))).toReal
+    let κh : ℝ := δμ * min ((ε / (4 * L)) ^ d) 1
+    let ηh : ℝ :=
+      min (ε * √ϑε / (2 * γ)) (min (ε * qh / (2 * (1 + γ))) (ε * κh / (2 * (1 + γ))))
+    let a : ℝ := ∫ y, (g' y - g y) ∂ν
+    Δs < ηh →
+      (⨆ x ∈ 𝒳, |f x - f' x - a|) ≤ (1 + γ) * qh⁻¹ * Δs ∧
+      (⨆ y ∈ 𝒴, |g y - g' y + a|) ≤ (1 + γ) * κh⁻¹ * Δs ∧
+      (⨆ z ∈ 𝒳 ×ˢ 𝒴, |f z.1 + g z.2 - (f' z.1 + g' z.2)|) ≤ (1 + γ) * (qh⁻¹ + κh⁻¹) * Δs := by
+  sorry
+
+end PotentialStability
+
+/-- 10.3 Nondegeneracy from concavity (stability paper, Proposition 6.3): under (E) with
+Lipschitz potentials `(f, g)` satisfying the first-order conditions, `σ = f ⊕ g - c` and
+`Σ = spt π_ε`: if `x ↦ σ(x, y)` is concave on the convex `Ω_μ` for every `y ∈ Ω_ν` and
+`diam(Ω_μ) > 0`, then `σ(z) ≤ -a · infDist z Σ` on `(Ω_μ × Ω_ν) \ Σ` with `a = ε/diam(Ω_μ)`, the
+distance being that of `WithLp 2 (E × E)`. -/
+theorem nondegenerate_of_concaveOn {d : ℕ} (hd : 1 ≤ d)
+    {μ ν : Measure (EuclideanSpace ℝ (Fin d))} [IsProbabilityMeasure μ] [IsProbabilityMeasure ν]
+    {lam Lam : ℝ} (hlam : 0 < lam) (hlamLam : lam ≤ Lam) (hμconv : Convex ℝ μ.support)
+    (hμcpt : IsCompact μ.support) (hμac : μ ≪ volume)
+    (hdens : ∀ᵐ x ∂(volume : Measure (EuclideanSpace ℝ (Fin d))), x ∈ μ.support →
+      lam ≤ (μ.rnDeriv volume x).toReal ∧ (μ.rnDeriv volume x).toReal ≤ Lam)
+    (hνcpt : IsCompact ν.support)
+    {c : EuclideanSpace ℝ (Fin d) × EuclideanSpace ℝ (Fin d) → ℝ} {L : ℝ≥0} (hL : 0 < L)
+    (hc : LipschitzWith L fun z : WithLp 2 (EuclideanSpace ℝ (Fin d) ×
+      EuclideanSpace ℝ (Fin d)) ↦ c (WithLp.ofLp z))
+    (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν) {ε : ℝ≥0} (hε : 0 < ε)
+    {f g : EuclideanSpace ℝ (Fin d) → ℝ} (hf : LipschitzWith L f) (hg : LipschitzWith L g)
+    (hfoc₁ : ∀ x, ∫ y, max (f x + g y - c (x, y)) 0 ∂ν = ε)
+    (hfoc₂ : ∀ y, ∫ x, max (f x + g y - c (x, y)) 0 ∂μ = ε)
+    {π : Measure (EuclideanSpace ℝ (Fin d) × EuclideanSpace ℝ (Fin d))}
+    (hπ : IsRegularizedOptimal quadPenalty ε (fun z ↦ (c z : EReal)) π μ ν (μ.prod ν) lb)
+    (hconc : ∀ y ∈ ν.support, ConcaveOn ℝ μ.support fun x ↦ f x + g y - c (x, y))
+    (hdiam : 0 < Metric.diam μ.support) :
+    ∀ z ∈ (μ.support ×ˢ ν.support) \ π.support,
+      f z.1 + g z.2 - c z ≤ -(ε / Metric.diam μ.support) *
+        Metric.infDist (WithLp.toLp 2 z) (WithLp.toLp 2 '' π.support) := by
   sorry
 
 end Layer10
