@@ -1169,7 +1169,8 @@ on Polish spaces.
 penalty is bounded in terms of the number of cells.
 
 Let `X`, `Y` be measurable spaces, `μ`, `ν` probability measures, `σ` a coupling of `μ`, `ν`, and
-`C : κ → Set (X × Y)` a finite measurable partition of `X × Y`. Define the *block product*
+`C : κ → Set (X × Y)` a finite measurable partition of `X × Y`: `κ` is a finite type, the cells
+are measurable and pairwise disjoint, and their union is the whole space. Define the *block product*
 `TauCeti.blockProduct σ C = ∑ k, σ (C k) • ((cond σ (C k)).map Prod.fst).prod ((cond σ (C k)).map Prod.snd)`,
 with Mathlib's `ProbabilityTheory.cond`: on each cell, `σ` is replaced by the product of the two
 marginals of its conditional law. A cell of measure `0` contributes `0`. Write
@@ -1188,10 +1189,13 @@ diagonal coupling of the probability vector `w` with itself. Prove, for a penalt
   `I_h(w) = ∑_k w_k log(1/w_k) ≤ log K` for `klFun`; and
   `I_h(w) = (∑_{w_k > 0} w_k^{2−p} − 1)/(p(p − 1))` for `powPenalty p`, which is at most
   `(K^{p−1} − 1)/(p(p − 1))` when `1 < p ≤ 2`;
-- for a finite measurable partition `B : ι → Set Y` with cell map `q : Y → ι` and the cells
-  `X ×ˢ B j`, the block product is
+- for a finite measurable partition of `Y` given by its cell map, a measurable `q : Y → ι` into a
+  finite type `ι` with measurable singletons, with cells `B j = q ⁻¹' {j}`, and for the cells
+  `X ×ˢ B j` of `X × Y`, the block product is
   `(μ.prod ν).fitLaw (Prod.map id q) (σ.map (Prod.map id q))`, the block approximation of §5.2
-  taken in the second variable only, and its weights are `w_j = ν(B_j)`.
+  taken in the second variable only, and its weights are `w_j = ν(B_j)`. A partition of `Y` is
+  given by its cell map `q` wherever it occurs in §§5.5–5.6; the family `B` is not a separate
+  datum.
 
 Eckstein–Nutz's Lemma 2.3(i) (p. 8) is the bound `φ(K)` for penalties `t φ(t)` with `φ`
 concave and nondecreasing, for couplings with a marginal supported on `K` points; `I_h(w)` is
@@ -1213,8 +1217,9 @@ its exact form, with no condition on `h`.
 
 Let `X` be a measurable space, `Y` a Polish space with a compatible metric, `P = μ ⊗ ν`, and
 `c : X × Y → ℝ` measurable, with a lower bound `lb`, such that
-`|c(x, y) − c(x, y')| ≤ L dist(y, y')` for all `x`, `y`, `y'`. Let `B : ι → Set Y` be a finite
-measurable partition of `Y` whose cells of positive `ν`-measure have diameter at most `δ`
+`|c(x, y) − c(x, y')| ≤ L dist(y, y')` for all `x`, `y`, `y'`. Let `B j = q ⁻¹' {j}` be a finite
+measurable partition of `Y`, given by its cell map `q : Y → ι` as in §5.5, whose cells of
+positive `ν`-measure have diameter at most `δ`
 (`Metric.diam (B j) ≤ δ`), with weights `w_j = ν(B_j)`. Prove, for every `ε ≥ 0`,
 `C_ε ≤ C₀ + L δ + ε I_h(w)`.
 For a coupling `σ` of finite cost, the block product of `σ` for the cells `X ×ˢ B j` has cost at
@@ -1231,9 +1236,11 @@ Prove the rates. Suppose that for every `δ ∈ (0, δ₀]` there is such a part
   `0 < ε ≤ δ₀^{(p−1)d+1}`;
 - `klFun`: `C_ε ≤ C₀ + d ε log(1/ε) + (L + log A) ε` for `0 < ε ≤ δ₀`, with `δ = ε`.
 
-Prove the hypothesis for `ν` carried by a cube `[−R, R]^d` of `EuclideanSpace ℝ (Fin d)`, with
-`A = (4R√d)^d` and `δ₀ = 2R√d`: the `m^d` subcubes of side `2R/m` have diameter `2R√d/m`, and
-`m = ⌈2R√d/δ⌉ ≤ 4R√d/δ`.
+Prove the hypothesis for `ν` carried by a cube `[−R, R]^d` of `EuclideanSpace ℝ (Fin d)` with
+`R > 0` and `d ≥ 1`, for `A = (4R√d)^d` and `δ₀ = 2R√d`: the `m^d` subcubes of side `2R/m` have
+diameter `2R√d/m`, and `m = ⌈2R√d/δ⌉ ≤ 4R√d/δ`. Both conditions are assumed because without
+them the statement is empty: for `R = 0` or `d = 0` the constant `δ₀` is `0`, and there is no
+`δ ∈ (0, δ₀]`.
 
 These are Eckstein–Nutz's Theorem 3.3 (p. 11) and Example 3.4, in which the hypothesis on `ν` is
 a rate `n^{−1/d}` of approximation in `W_p` by measures on `n` points and the cost satisfies the
@@ -1576,8 +1583,9 @@ and `ν(S) ≥ q_ν(ε/(8L))` for the sections of `{f* ⊕ g* − c ≥ ε/2}`, 
 conditions and the Lipschitz bound of §8.1.
 
 The inequality is local: its constant grows with the distance `M` to the potentials. Tau Ceti's
-`PolyakLojasiewicz μ f` (FirstOrderOptimization §1.4) asks for one constant on the whole space
-and is not instantiated.
+predicate `TauCeti.PolyakLojasiewicz μ f`
+(`TauCeti/Analysis/Optimization/PolyakLojasiewicz/Basic.lean`, the target of
+FirstOrderOptimization §1.4) asks for one constant on the whole space and is not instantiated.
 
 *Needs:* §8.1, §8.2, §8.3.
 
@@ -1613,13 +1621,16 @@ p. 7). Prove its Corollary 2.6 (p. 7). For bounded measurable `(f₀, g₀)`, `�
 combines the quadratic bound of §8.2 with the inequality of §8.4, once the iterates are
 bounded (their §4.1).
 
-Prove the bridge to FirstOrderOptimization. By the quadratic bound of §8.2, `−Γ` is
-`LipschitzSmoothWith ℝ (2/ε)` on the Hilbert space `WithLp 2 (Lp ℝ 2 μ × Lp ℝ 2 ν)`, and the
-classes of `(f_n, g_n)` are the iterates `gradientDescent (−Γ) η` of that roadmap started at the
-class of `(f₀, g₀)`. The step of the proof that gives
-`Γ(f_{n+1}, g_{n+1}) ≥ Γ(f_n, g_n) + η(1 − η/ε) ‖DΓ(f_n, g_n)‖²` is its sufficient decrease.
+Prove the bridge to FirstOrderOptimization. On the Hilbert space
+`WithLp 2 (Lp ℝ 2 μ × Lp ℝ 2 ν)`, `Γ` is the function `u ↦ Γ(f, g)` for representatives `f`, `g`
+of the two components of `u`. It is well defined because `Γ` depends only on the
+almost-everywhere classes of `f` and `g` (§6.1). By the quadratic bound of §8.2, `−Γ` is
+`LipschitzSmoothWith ℝ (2/ε)` on this space, and the classes of `(f_n, g_n)` are the iterates
+`gradientDescent (−Γ) η` of that roadmap started at the class of `(f₀, g₀)`. The step of the
+proof that gives `Γ(f_{n+1}, g_{n+1}) ≥ Γ(f_n, g_n) + η(1 − η/ε) ‖DΓ(f_n, g_n)‖²` is its
+sufficient decrease.
 
-*Needs:* §8.2, §8.4; FirstOrderOptimization §1.1, §2.1.
+*Needs:* §6.1, §8.2, §8.4; FirstOrderOptimization §1.1, §2.1.
 
 **Checks.**
 
@@ -1664,13 +1675,16 @@ For bounded measurable `(f₀, g₀)`, `η ∈ (0, ε/√2)` and `M₀` as in §
 
 In the setting of §3.5 (finite types, positive weights `a`, `b` of mass `1`, `ε > 0`), let `h` be
 a regular penalty function that is strongly convex on `[0, ∞)` with modulus `m > 0`:
-`StrongConvexOn (Set.Ici 0) m h`. Prove that `(h*)'` is `(1/m)`-Lipschitz: for `s₁ ≤ s₂` the
+`StrongConvexOn (Set.Ici 0) m h`. Prove that `(h*)'` is `(1/m)`-Lipschitz,
+`LipschitzWith (Real.toNNReal (1/m)) (penaltyConjDeriv h)`: for `s₁ ≤ s₂` the
 maximizers `t₁ ≤ t₂` of `t ↦ s t − h(t)` on `[0, ∞)` satisfy `m (t₂ − t₁)² ≤ (s₂ − s₁)(t₂ − t₁)`,
 by their first-order conditions and strong convexity.
 
 Let `F : EuclideanSpace ℝ (X ⊕ Y) → ℝ` be `F(u) = −regularizedDualObjective h ε C a b f g` with
 `f_i = u_i/√a_i` and `g_j = u_j/√b_j`, so that `‖u‖² = ∑ a_i f_i² + ∑ b_j g_j²`. Prove that `F`
-is convex and `LipschitzSmoothWith ℝ (2/(mε))` (FirstOrderOptimization §1.1), since
+is convex and `LipschitzSmoothWith ℝ (Real.toNNReal (2/(mε))) F` (FirstOrderOptimization §1.1).
+The constant of `LipschitzSmoothWith` is in `ℝ≥0` and the modulus `m` of `StrongConvexOn` is
+real, hence `Real.toNNReal`, here and for `1/m` above. The smoothness holds since
 `∑ a_i b_j (u_i + v_j)² ≤ 2 (∑ a_i u_i² + ∑ b_j v_j²)`, and that its minimizers are the images of
 the potentials of §3.3, so that one exists. Deduce from FirstOrderOptimization §2.2, for
 `0 < η ≤ mε/2` and `u_k = gradientDescent F η u₀ k`: `F(u_k) − min F ≤ ‖u₀ − u⋆‖²/(2ηk)` for
@@ -1745,10 +1759,16 @@ Duchi et al.).
 
 In the setting of §3.5 with regular `h`, let `T f : Y → ℝ` be the transform of `f : X → ℝ` in
 the second variable (§2.2 for the measures of §3.1): `(T f)_j` is the root `t` of
-`∑_i a_i (h*)'((f_i + t − C_{ij})/ε) = 1`. Define the *semi-dual objective*
+`∑_i a_i (h*)'((f_i + t − C_{ij})/ε) = 1`. Its Lean body is that of `regularizedTransform`
+(§2.2) with the integral written as a sum,
+`T f j = sInf {t : ℝ | 1 ≤ ∑ i, a i * penaltyConjDeriv h ((f i + t − C i j) / ε)}`. It is written
+inside the definition below, and `T` gets no declaration of its own. Define the *semi-dual
+objective*
 `TauCeti.Matrix.regularizedSemiDualObjective h ε C a b f = regularizedDualObjective h ε C a b f (T f)`.
 Prove:
 
+- for positive weights of mass `1`, `T f j = regularizedTransform h ε c μ f j` with `μ` and `c`
+  as in §3.1, and `(T f)_j` is the root above;
 - it is the maximum of `g ↦ regularizedDualObjective h ε C a b f g`, attained only at `g = T f`
   (§2.2);
 - it is invariant under `f ↦ f + s` for constants `s`, because `T(f + s) = T f − s`, and it is
@@ -1778,9 +1798,9 @@ quasi-Newton method.
 
 ### Dependencies
 
-§9.1 uses §8.2, §8.4 and FirstOrderOptimization §1.1, §2.1. §9.2 uses §2.2, §4.1, §8.2 and §8.4.
-§9.3 uses §8.2 and §8.4. §9.4 uses §3.3, §3.5 and FirstOrderOptimization §1.1, §2.2. §9.5 uses
-§2.2 and §3.1. §9.6 uses §2.2 and §3.5.
+§9.1 uses §6.1, §8.2, §8.4 and FirstOrderOptimization §1.1, §2.1. §9.2 uses §2.2, §4.1, §8.2
+and §8.4. §9.3 uses §8.2 and §8.4. §9.4 uses §3.3, §3.5 and FirstOrderOptimization §1.1, §2.2.
+§9.5 uses §2.2 and §3.1. §9.6 uses §2.2 and §3.5.
 
 ## Layer 10: quantitative stability
 
@@ -1793,8 +1813,12 @@ on Euclidean data (González-Sanz–Nutz, stability paper). They rest on the err
 Let `X`, `Y` be Polish spaces with compatible metrics, `p ∈ [1, ∞)`, and `μ`, `μ̃` on `X` and `ν`,
 `ν̃` on `Y` probability measures with finite `p`-th moments. For `r ∈ [1, ∞)`, `W_r` is
 OptimalTransport's Wasserstein distance (§3.1, `TauCeti.wassersteinEDist`), and on `X × Y` it is
-taken for the metric `(d_X^r + d_Y^r)^{1/r}` (`WithLp r (X × Y)`), which depends on `r`. Set
-`W_p((μ, ν), (μ̃, ν̃)) = (W_p(μ, μ̃)^p + W_p(ν, ν̃)^p)^{1/p}` (Bayraktar–Eckstein–Zhang, p. 6).
+taken for the metric `(d_X^r + d_Y^r)^{1/r}` (`WithLp r (X × Y)`), which depends on `r`. In
+Lean the measures on `X × Y` are carried to that space: `W_r(π, π̃)` is
+`wassersteinEDist r (π.map (WithLp.toLp r)) (π̃.map (WithLp.toLp r))`, with Mathlib's
+`WithLp.measurableSpace` on `WithLp r (X × Y)`, whose metric needs `[Fact (1 ≤ r)]`. Set
+`W_p((μ, ν), (μ̃, ν̃)) = (W_p(μ, μ̃)^p + W_p(ν, ν̃)^p)^{1/p}` (Bayraktar–Eckstein–Zhang, p. 6), a
+value in `ℝ≥0∞`.
 Let `ε > 0` and let `c` be continuous with growth of order `p`:
 `|c(x, y)| ≤ K₀ (1 + d_X(x₀, x)^p + d_Y(y₀, y)^p)`. The cost satisfies `(A_L)` when
 `|∫ c dπ − ∫ c dπ̃| ≤ L W_p(π, π̃)` for all couplings `π` of `(μ, ν)` and `π̃` of `(μ̃, ν̃)` (their
@@ -1812,7 +1836,8 @@ Prove the following.
    `C_ε(μ, ν)`, `π` a coupling, `F` the objective `∫ c dπ + ε densityPenalty h π (μ ⊗ ν)`, and
    `ρ ≥ 0` measurable. Then
    `(∫ ρ d|π − π*|)² ≤ (4 max(λ₁, λ₂)/ε) (∫ ρ² d(μ ⊗ ν + π + π*)) (F(π) − F(π*))`, where
-   `|π − π*|` is the total variation measure, of mass at most `2`. The proof is a
+   `|π − π*|` is the total variation measure, of mass at most `2`, in Lean
+   `(π.toSignedMeasure − π*.toSignedMeasure).totalVariation`. The proof is a
    second-order Taylor expansion of `h` along the segment, the first-order optimality of `π*`
    along it, and the Cauchy–Schwarz inequality with the weight `1/h''`.
 2. *Shadows* (their Definition 2.4, p. 9). For every coupling `π` of `(μ, ν)` there is a coupling
@@ -1833,9 +1858,11 @@ Prove the following.
 5. *Stability of the optimizers* (their Theorem 3.3, p. 12). Let `π*` and `π̃*` be the optimal
    couplings, `Δ = W_p((μ, ν), (μ̃, ν̃))` and `q ∈ [1, p]`, and let `μ`, `ν` have finite `2q`-th
    moments. Then `W_q(π*, π̃*) ≤ 2^{1/q − 1/p} Δ + K (L Δ)^{1/(2q)}`, with `K` depending only on
-   `λ₁/ε`, `λ₂/ε` and the `2q`-th moments of `μ` and `ν`. The factor `2^{1/q − 1/p}` compares
-   the metrics of `W_q` and `W_p` on `X × Y`. The proof applies 1 to the shadow
-   `π` of `π̃*` with `ρ = d(z₀, ·)^q`, then 3 and 4.
+   `p`, `q`, `λ₁/ε`, `λ₂/ε` and the `2q`-th moments `∫ d_X(x₀, ·)^{2q} dμ` and
+   `∫ d_Y(y₀, ·)^{2q} dν` about the base points of the growth condition: `K` is a function of
+   the last four quantities, fixed before the measures and the cost. The factor
+   `2^{1/q − 1/p}` compares the metrics of `W_q` and `W_p` on `X × Y`. The proof applies 1 to
+   the shadow `π` of `π̃*` with `ρ = d(z₀, ·)^q`, `z₀ = (x₀, y₀)`, then 3 and 4.
 
 *Needs:* §0.3, §1.1, §1.2, §1.3; OptimalTransport §0.3, §1.5, §3.1; Mathlib
 `ProbabilityTheory.Kernel.parallelComp` and `WithLp`; Tau Ceti `TauCeti.wassersteinEDist`.
@@ -2072,7 +2099,9 @@ the identity coupling `π⋆ = (id, id)_# μ`. Prove, following Wiesel–Xu:
 - *upper bound* (Theorem 3.1, p. 6): there is a universal constant `C_ub` with
   `sup_{(x, y) ∈ spt π_ε} ‖x − y‖ ≤ C_ub min(δ_ST(ε)^{1/2}, diam(spt μ))`;
 - *lower bound* (Theorem 3.4, p. 6): there is a universal constant `C_lb > 0` and a point
-  `(x, y) ∈ spt π_ε` with `‖x − y‖ ≥ √2 C_lb min(δ_ST(ε)^{1/2}, diam(spt μ))`;
+  `(x, y) ∈ spt π_ε` with `‖x − y‖ ≥ √2 C_lb min(δ_ST(ε)^{1/2}, diam(spt μ))`. In both bounds
+  "universal" means a number that depends neither on the dimension `d`, nor on `μ`, nor on `ε`;
+  Wiesel–Xu's proofs give `C_ub = 8` and `√2 C_lb = 1/16` (pp. 6–8);
 - *explicit rate*: if `μ(B_r(x)) ≥ δ_μ min(r^d, 1)` for `x ∈ spt μ` and `r > 0`, as under
   item 1 of (E) (§8.1), then `δ_ST(ε) ≤ (ε/δ_μ)^{2/(d+2)}` for `ε < δ_μ`, because
   `r ρ(√r) ≥ δ_μ r^{(d+2)/2}` for `r ≤ 1`. Then
@@ -2103,6 +2132,18 @@ Manole–Niles-Weed). For `quadPenalty` the constant is polynomial in `1/ε`, wh
 exponential (González-Sanz–Nutz–Stromme, §3.1, pp. 10–11). §§12.1–12.5 use no topology. §12.6
 combines them with the rates of §§5.6–5.7 to estimate the transport cost itself.
 
+The *law of the sample* is the probability measure
+`(Measure.pi fun _ ↦ μ).prod (Measure.pi fun _ ↦ ν)` on `(Fin n → X) × (Fin n → Y)`, for `n ≥ 1`:
+`n` independent points with law `μ` and `n` with law `ν`. `Ĉ` is the empirical cost of §12.1 as
+a function of the sample, and `E`, `Var` and `P` are the expectation, the variance
+(`ProbabilityTheory.variance`) and the probability under the law of the sample, throughout
+§§12.2–12.6. The values `C_ε` and `C₀` are finite, since the cost is bounded, and in this layer
+they are the real numbers
+`(regularizedTransportCost h ε (fun z ↦ (c z : EReal)) μ ν (μ.prod ν) lb).toReal` and
+`(transportCostBddBelow (fun z ↦ (c z : EReal)) μ ν lb).toReal`, for any lower bound `lb`. `X`
+and `Y` lie in one universe (`X Y : Type u`), because §12.3 carries the sample to a product over
+one index type, whose factors share a universe.
+
 ### 12.1 The empirical regularized cost
 
 For `xs : Fin n → X` and `ys : Fin n → Y` with `n ≥ 1`, define
@@ -2129,8 +2170,8 @@ penalty `0`, and the penalty is nonnegative.
 
 ### 12.2 The bias
 
-Let `(X_i)` and `(Y_j)`, `1 ≤ i, j ≤ n`, be independent with laws `μ` and `ν`. Write `Ĉ` for the
-empirical cost and `E` for expectation under `(Measure.pi fun _ ↦ μ).prod (Measure.pi fun _ ↦ ν)`.
+Let `(X_i)` and `(Y_j)`, `1 ≤ i, j ≤ n`, be the points of the sample: they are independent with
+laws `μ` and `ν` under the law of the sample (introduction to this layer).
 Let `(φ, ψ)` be population potentials, normalized as in §2.2, and let
 `ρ = (h*)'((φ ⊕ ψ − c)/ε)` be the optimal density. Prove
 `0 ≤ E Ĉ − C_ε ≤ 8M (Var_{μ⊗ν}(ρ)/n)^{1/2}`. This is González-Sanz–Nutz–Stromme's
@@ -2159,13 +2200,20 @@ Prove `Var Ĉ ≤ 4M²/n` (González-Sanz–Nutz–Stromme, Proposition 3.3, p. 
 point changes `Ĉ` by at most `2M/n`: it changes one row or one column of the cost matrix, by at
 most `2M` in each entry, the polytope of §3.1 does not change, and every row and every column of
 a matrix in it has sum `1/n`. So the objective of every such matrix changes by at most `2M/n`,
-and so does the minimum. The Efron–Stein inequality, Tau Ceti's `TauCeti.Probability.efronStein`
-on the `2n` independent coordinates indexed by `Fin n ⊕ Fin n`, then gives the bound: the
-variance in each coordinate is at most `(2M/n)²/2`. The source's proof of the bounded difference
-goes through the potentials; this one does not.
+and so does the minimum. The Efron–Stein inequality, Tau Ceti's `TauCeti.Probability.efronStein`,
+is stated for `Measure.pi` over one index type. Mathlib's `MeasurableEquiv.sumPiEquivProdPi`
+carries the `2n` independent coordinates indexed by `Fin n ⊕ Fin n`, with factor `X` on the left
+summand and `Y` on the right, to the sample, and it preserves the measures
+(`MeasureTheory.measurePreserving_sumPiEquivProdPi`). `efronStein` bounds
+`ProbabilityTheory.evariance` and takes `MemLp Ĉ 2`, which holds because `|Ĉ| ≤ M` (§12.1). It
+gives the bound: the variance in each coordinate is at most `(2M/n)²/2`. The constant `4` is not
+sharp: a function with values in an interval of length `2M/n` has variance at most `(2M/n)²/4`,
+which gives `Var Ĉ ≤ 2M²/n`, the variance proxy of §12.5. The source's proof of the bounded
+difference goes through the potentials; this one does not.
 
 *Needs:* §3.1, §12.1; Tau Ceti `TauCeti.Probability.efronStein`; Mathlib
-`ProbabilityTheory.variance` and `MeasureTheory.Measure.pi`.
+`ProbabilityTheory.variance`, `MeasureTheory.Measure.pi` and
+`MeasurableEquiv.sumPiEquivProdPi`.
 
 ### 12.4 Rates
 
@@ -2194,14 +2242,15 @@ Corollary 3.2, p. 11, with the constants of §2.2). Since `ρ ≥ 0` and `∫ ρ
 
 ### 12.5 Concentration
 
-The sample is a point of the product of `2n` probability spaces, indexed by `Fin n ⊕ Fin n`,
-with laws `μ` and `ν` (§12.3). By §12.3, changing one coordinate changes `Ĉ` by at most `2M/n`.
-Prove, by McDiarmid's inequality (Tau Ceti's
-`TauCeti.Probability.hasSubgaussianMGF_of_bounded_differences` and
+By §12.3, changing one point of the sample changes `Ĉ` by at most `2M/n`, and the sample is the
+image of `2n` independent coordinates, indexed by `Fin n ⊕ Fin n`, under a measure-preserving
+equivalence. Prove, under the law of the sample, by McDiarmid's inequality on those coordinates
+(Tau Ceti's `TauCeti.Probability.hasSubgaussianMGF_of_bounded_differences` and
 `ProbabilityTheory.iIndepFun.measureReal_abs_sub_integral_ge_le_of_bounded_differences`):
 
-- `Ĉ − E Ĉ` is sub-Gaussian with variance proxy `2M²/n`
-  (`ProbabilityTheory.HasSubgaussianMGF`), as `∑ (2M/n)²/4 = 2M²/n` over the `2n` coordinates;
+- `Ĉ − E Ĉ` is sub-Gaussian with variance proxy `2M²/n`,
+  `ProbabilityTheory.HasSubgaussianMGF (Ĉ − E Ĉ) (Real.toNNReal (2M²/n))` under the law of the
+  sample, as `∑ (2M/n)²/4 = 2M²/n` over the `2n` coordinates;
 - for `t ≥ 0`, `P(Ĉ − E Ĉ ≥ t) ≤ exp(−n t²/(4M²))`, the same for `E Ĉ − Ĉ`, and
   `P(|Ĉ − E Ĉ| ≥ t) ≤ 2 exp(−n t²/(4M²))`;
 - with §12.2: `P(Ĉ ≤ C_ε − t) ≤ exp(−n t²/(4M²))` and
@@ -2234,7 +2283,8 @@ controls the first. Prove:
   `E |Ĉ_ε − C₀| ≤ (C_ε − C₀) + ((128 M² (C_ε − C₀)/ε + 4M²)/n)^{1/2}`;
 - *tuning.* If `C_ε − C₀ ≤ K ε^θ` for `0 < ε ≤ ε₀`, with `K > 0` and `0 < θ ≤ 1`, then for
   `n ≥ ε₀^{−(1+θ)}` and `ε_n = n^{−1/(1+θ)}`,
-  `E |Ĉ_{ε_n} − C₀| ≤ (K + 8√2 M √K) n^{−θ/(1+θ)} + 2M n^{−1/2}`.
+  `E |Ĉ_{ε_n} − C₀| ≤ (K + 8√2 M √K) n^{−θ/(1+θ)} + 2M n^{−1/2}`. In Lean `ε_n` is
+  `Real.toNNReal (n ^ (−1/(1+θ)))`, because `ε : ℝ≥0`.
 
 Prove the two instances.
 
@@ -2439,8 +2489,12 @@ Blondel–Seguy–Rolet) and the spectral analysis of gradient descent
 * `convexHull` and `Set.extremePoints` (`Mathlib/Analysis/Convex/Extreme.lean`), used in §11.1;
   `ProbabilityTheory.Kernel.parallelComp`
   (`Mathlib/Probability/Kernel/Composition/ParallelComp.lean`), used in §10.1;
-  `ProbabilityTheory.variance` (`Mathlib/Probability/Moments/Variance.lean`) and
-  `MeasureTheory.Measure.pi`, used in Layer 12;
+  `ProbabilityTheory.variance` (`Mathlib/Probability/Moments/Variance.lean`),
+  `MeasureTheory.Measure.pi`, and `MeasurableEquiv.sumPiEquivProdPi`
+  (`Mathlib/MeasureTheory/MeasurableSpace/Embedding.lean`) with
+  `MeasureTheory.measurePreserving_sumPiEquivProdPi`
+  (`Mathlib/MeasureTheory/Constructions/Pi.lean`), which carries `Measure.pi` over `ι ⊕ ι'` to
+  the product of the two `Measure.pi`, used in Layer 12;
   `StrongConvexOn` (`Mathlib/Analysis/Convex/Strong.lean`), used in §9.4.
 * `ProbabilityTheory.cond` (`Mathlib/Probability/ConditionalProbability.lean`), used in §5.5;
   `Metric.diam`, used in §§5.6–5.7; `essInf` (`Mathlib/MeasureTheory/Function/EssSup.lean`), used
@@ -2509,7 +2563,8 @@ Blondel–Seguy–Rolet) and the spectral analysis of gradient descent
   `TauCeti.Probability.empiricalMeasureOfFintype`, the empirical probability measure of a finite
   family, used in §12.1.
 * `TauCeti/Probability/Concentration/EfronStein.lean`: `TauCeti.Probability.efronStein`, the
-  Efron–Stein inequality on `Measure.pi` over a finite index type, used in §12.3.
+  Efron–Stein inequality on `Measure.pi` over a finite index type, for a measurable `f` with
+  `MemLp f 2`; it bounds `ProbabilityTheory.evariance f`. Used in §12.3.
 * `TauCeti/Probability/McDiarmid/Basic.lean`:
   `TauCeti.Probability.hasSubgaussianMGF_of_bounded_differences`, a function of independent
   variables with bounded differences `c i` is sub-Gaussian with variance proxy `(∑ i, c i ^ 2)/4`;
@@ -2559,7 +2614,7 @@ Blondel–Seguy–Rolet) and the spectral analysis of gradient descent
   conjugate of a function on `[0, ∞)`, which those theorems do not cover, and builds it directly in
   §0.1. The one result of Tau Ceti's convex analysis it uses is Fenchel–Rockafellar duality,
   `TauCeti.fenchelRockafellar_of_continuousAt`, in §2.5.
-* **Tau Ceti's optimization library** has `PolyakLojasiewicz μ f`
+* **Tau Ceti's optimization library** has `TauCeti.PolyakLojasiewicz μ f`
   (`TauCeti/Analysis/Optimization/PolyakLojasiewicz/Basic.lean`), a Polyak–Łojasiewicz inequality
   with one constant on a whole Hilbert space, from which FirstOrderOptimization §2.3 deduces a
   linear rate for gradient descent. The inequality of §8.4 has a constant that grows with the

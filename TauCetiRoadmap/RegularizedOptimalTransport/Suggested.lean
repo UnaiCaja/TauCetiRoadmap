@@ -3276,14 +3276,6 @@ def empiricalRegularizedCost (h : ℝ → ℝ) (ε : ℝ≥0) (c : X × Y → �
     (ys : Fin n → Y) : ℝ :=
   Matrix.regularizedValue h ε (fun i j ↦ c (xs i, ys j)) (fun _ ↦ 1 / n) (fun _ ↦ 1 / n)
 
-/-- 12.3 The σ-algebra of a coordinate of the sample `Π i : Fin n ⊕ Fin n, …`, whose coordinates
-`Sum.inl i` lie in `X` and `Sum.inr j` in `Y`. Instance search does not find it on its own. -/
-instance sampleMeasurableSpace {n : ℕ} (i : Fin n ⊕ Fin n) :
-    MeasurableSpace (Sum.elim (fun _ ↦ X) (fun _ ↦ Y) i) :=
-  match i with
-  | .inl _ => ‹MeasurableSpace X›
-  | .inr _ => ‹MeasurableSpace Y›
-
 variable {h : ℝ → ℝ}
 variable (hconv : ConvexOn ℝ (Ici 0) h) (hcont : ContinuousOn h (Ici 0)) (h1 : h 1 = 0)
   (hsl : Tendsto (fun t ↦ h t / t) atTop atTop)
@@ -3316,39 +3308,32 @@ theorem measurable_empiricalRegularizedCost {ε : ℝ≥0} (hε : 0 < ε) {c : X
   sorry
 
 include hconv hcont h1 hsl hsc hdiff in
-/-- 12.3 The variance of the empirical cost under the law of the `2n` independent coordinates
-indexed by `Fin n ⊕ Fin n` (`Measure.pi`) is at most `4M²/n`. -/
+/-- 12.3 The variance of the empirical cost under the law of the sample,
+`(Measure.pi fun _ ↦ μ).prod (Measure.pi fun _ ↦ ν)`, is at most `4M²/n`. -/
 theorem variance_empiricalRegularizedCost_le {ε : ℝ≥0} (hε : 0 < ε) {c : X × Y → ℝ}
     (hc : Measurable c) {M : ℝ} (hcM : ∀ z, |c z| ≤ M) {μ : Measure X} {ν : Measure Y}
     [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] {n : ℕ} [NeZero n] :
     ProbabilityTheory.variance
-        (fun ω : Π i : Fin n ⊕ Fin n, Sum.elim (fun _ ↦ X) (fun _ ↦ Y) i ↦
-          empiricalRegularizedCost h ε c (fun i ↦ ω (Sum.inl i)) (fun j ↦ ω (Sum.inr j)))
-        (Measure.pi fun i ↦ match i with
-          | .inl _ => μ
-          | .inr _ => ν) ≤
+        (fun p : (Fin n → X) × (Fin n → Y) ↦ empiricalRegularizedCost h ε c p.1 p.2)
+        ((Measure.pi fun _ : Fin n ↦ μ).prod (Measure.pi fun _ : Fin n ↦ ν)) ≤
       4 * M ^ 2 / n := by
   sorry
 
 include hconv hcont h1 hsl hsc hdiff in
-/-- 12.5 `Ĉ - E Ĉ` is sub-Gaussian with variance proxy `2M²/n` under the law of the sample, in
-the form of `TauCeti.Probability.hasSubgaussianMGF_of_bounded_differences` (proxy
-`∑ i, (c i).toNNReal ^ 2 / 4` with `c i = 2M/n` on the `2n` coordinates). -/
+/-- 12.5 `Ĉ - E Ĉ` is sub-Gaussian with variance proxy `2M²/n` under the law of the sample,
+`(Measure.pi fun _ ↦ μ).prod (Measure.pi fun _ ↦ ν)`: the proxy `∑ i, (c i).toNNReal ^ 2 / 4` of
+`TauCeti.Probability.hasSubgaussianMGF_of_bounded_differences` with `c i = 2M/n` on the `2n`
+coordinates. -/
 theorem hasSubgaussianMGF_empiricalRegularizedCost {ε : ℝ≥0} (hε : 0 < ε) {c : X × Y → ℝ}
     (hc : Measurable c) {M : ℝ} (hcM : ∀ z, |c z| ≤ M) {μ : Measure X} {ν : Measure Y}
     [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] {n : ℕ} [NeZero n] :
     ProbabilityTheory.HasSubgaussianMGF
-      (fun ω : Π i : Fin n ⊕ Fin n, Sum.elim (fun _ ↦ X) (fun _ ↦ Y) i ↦
-        empiricalRegularizedCost h ε c (fun i ↦ ω (Sum.inl i)) (fun j ↦ ω (Sum.inr j)) -
-          ∫ ω' : Π i : Fin n ⊕ Fin n, Sum.elim (fun _ ↦ X) (fun _ ↦ Y) i,
-            empiricalRegularizedCost h ε c (fun i ↦ ω' (Sum.inl i)) (fun j ↦ ω' (Sum.inr j))
-            ∂(Measure.pi fun i ↦ match i with
-              | .inl _ => μ
-              | .inr _ => ν))
+      (fun p : (Fin n → X) × (Fin n → Y) ↦
+        empiricalRegularizedCost h ε c p.1 p.2 -
+          ∫ p', empiricalRegularizedCost h ε c p'.1 p'.2
+            ∂((Measure.pi fun _ : Fin n ↦ μ).prod (Measure.pi fun _ : Fin n ↦ ν)))
       (Real.toNNReal (2 * M ^ 2 / n))
-      (Measure.pi fun i ↦ match i with
-        | .inl _ => μ
-        | .inr _ => ν) := by
+      ((Measure.pi fun _ : Fin n ↦ μ).prod (Measure.pi fun _ : Fin n ↦ ν)) := by
   sorry
 
 
@@ -3472,18 +3457,15 @@ theorem integral_abs_empiricalRegularizedCost_tuned_le {c : X × Y → ℝ} (hc 
 
 
 include hconv hcont h1 hsl hsc hdiff in
-/-- 12.5 Tail bounds by McDiarmid's inequality: under the law `P` of the sample (`Measure.pi`
-over `Fin n ⊕ Fin n`), for `t ≥ 0`, `P(Ĉ - E Ĉ ≥ t)` and `P(E Ĉ - Ĉ ≥ t)` are at most
-`exp(-n t²/(4M²))` and `P(|Ĉ - E Ĉ| ≥ t) ≤ 2 exp(-n t²/(4M²))`. -/
+/-- 12.5 Tail bounds by McDiarmid's inequality: under the law `P` of the sample, for `t ≥ 0`,
+`P(Ĉ - E Ĉ ≥ t)` and `P(E Ĉ - Ĉ ≥ t)` are at most `exp(-n t²/(4M²))` and
+`P(|Ĉ - E Ĉ| ≥ t) ≤ 2 exp(-n t²/(4M²))`. -/
 theorem measureReal_empiricalRegularizedCost_tail_le {ε : ℝ≥0} (hε : 0 < ε) {c : X × Y → ℝ}
     (hc : Measurable c) {M : ℝ} (hcM : ∀ z, |c z| ≤ M) {μ : Measure X} {ν : Measure Y}
     [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] {n : ℕ} [NeZero n] {t : ℝ} (ht : 0 ≤ t) :
-    let P : Measure (Π i : Fin n ⊕ Fin n, Sum.elim (fun _ ↦ X) (fun _ ↦ Y) i) :=
-      Measure.pi fun i ↦ match i with
-        | .inl _ => μ
-        | .inr _ => ν
-    let Ĉ : (Π i : Fin n ⊕ Fin n, Sum.elim (fun _ ↦ X) (fun _ ↦ Y) i) → ℝ := fun ω ↦
-      empiricalRegularizedCost h ε c (fun i ↦ ω (Sum.inl i)) (fun j ↦ ω (Sum.inr j))
+    let P : Measure ((Fin n → X) × (Fin n → Y)) :=
+      (Measure.pi fun _ : Fin n ↦ μ).prod (Measure.pi fun _ : Fin n ↦ ν)
+    let Ĉ : (Fin n → X) × (Fin n → Y) → ℝ := fun ω ↦ empiricalRegularizedCost h ε c ω.1 ω.2
     P.real {ω | t ≤ Ĉ ω - ∫ ω', Ĉ ω' ∂P} ≤ Real.exp (-(n * t ^ 2 / (4 * M ^ 2))) ∧
       P.real {ω | t ≤ (∫ ω', Ĉ ω' ∂P) - Ĉ ω} ≤ Real.exp (-(n * t ^ 2 / (4 * M ^ 2))) ∧
       P.real {ω | t ≤ |Ĉ ω - ∫ ω', Ĉ ω' ∂P|} ≤ 2 * Real.exp (-(n * t ^ 2 / (4 * M ^ 2))) := by
@@ -3503,12 +3485,9 @@ theorem measureReal_empiricalRegularizedCost_deviation_le {ε : ℝ≥0} (hε : 
     (hmax : ∀ φ' ψ', IsBoundedMeasurable φ' → IsBoundedMeasurable ψ' →
       regularizedDualValue h ε c μ ν φ' ψ' ≤ regularizedDualValue h ε c μ ν φ ψ)
     (hφM : ∀ x, |φ x - ε * deriv h 1 / 2| ≤ 2 * M) (hψM : ∀ y, |ψ y - ε * deriv h 1 / 2| ≤ 2 * M) :
-    let P : Measure (Π i : Fin n ⊕ Fin n, Sum.elim (fun _ ↦ X) (fun _ ↦ Y) i) :=
-      Measure.pi fun i ↦ match i with
-        | .inl _ => μ
-        | .inr _ => ν
-    let Ĉ : (Π i : Fin n ⊕ Fin n, Sum.elim (fun _ ↦ X) (fun _ ↦ Y) i) → ℝ := fun ω ↦
-      empiricalRegularizedCost h ε c (fun i ↦ ω (Sum.inl i)) (fun j ↦ ω (Sum.inr j))
+    let P : Measure ((Fin n → X) × (Fin n → Y)) :=
+      (Measure.pi fun _ : Fin n ↦ μ).prod (Measure.pi fun _ : Fin n ↦ ν)
+    let Ĉ : (Fin n → X) × (Fin n → Y) → ℝ := fun ω ↦ empiricalRegularizedCost h ε c ω.1 ω.2
     let Cε : ℝ := (regularizedTransportCost h ε (fun z ↦ (c z : EReal)) μ ν (μ.prod ν) lb).toReal
     let B : ℝ := 8 * M * √(ProbabilityTheory.variance
       (fun z : X × Y ↦ penaltyConjDeriv h ((φ z.1 + ψ z.2 - c z) / ε)) (μ.prod ν) / n)
