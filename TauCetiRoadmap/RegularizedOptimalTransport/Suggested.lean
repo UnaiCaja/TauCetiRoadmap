@@ -3536,6 +3536,51 @@ theorem integral_sq_empiricalRegularizedCost_semiDiscrete_le {ε : ℝ≥0} (hε
       (64 * M ^ 2 * (N - 1) + 4 * M ^ 2) / n := by
   sorry
 
+
+/-- 12.6 Instance, costs Lipschitz in one variable: under the hypotheses of §5.6 with its covering
+condition, `θ = 1/(d+1)`, `K = L + A/2` and `ε₀ = δ₀^{d+1}`; for `n ≥ ε₀^{-(1+θ)}` and
+`ε_n = n^{-(d+1)/(d+2)}`, `E |Ĉ_{ε_n} - C₀| ≤ (K + 8√2 M √K) n^{-1/(d+2)} + 2M n^{-1/2}`. -/
+theorem integral_abs_empiricalRegularizedCost_lipschitz_le [MetricSpace Y] [PolishSpace Y]
+    [BorelSpace Y] {c : X × Y → ℝ} (hc : Measurable c) {M : ℝ} (hcM : ∀ z, |c z| ≤ M)
+    {μ : Measure X} {ν : Measure Y} [IsProbabilityMeasure μ] [IsProbabilityMeasure ν]
+    (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν) {L : ℝ}
+    (hL : ∀ x y y', |c (x, y) - c (x, y')| ≤ L * dist y y') {A d δ₀ : ℝ} (hA : 0 < A)
+    (hd : 0 < d) (hδ₀ : 0 < δ₀)
+    (hcover : ∀ δ : ℝ, 0 < δ → δ ≤ δ₀ → ∃ (N : ℕ) (q : Y → Fin N), Measurable q ∧
+      (∀ j, ν (q ⁻¹' {j}) ≠ 0 → Metric.diam (q ⁻¹' {j}) ≤ δ) ∧
+      ((Finset.univ.filter fun j ↦ ν (q ⁻¹' {j}) ≠ 0).card : ℝ) ≤ A * δ ^ (-d))
+    {n : ℕ} [NeZero n] (hn : (δ₀ ^ (d + 1)) ^ (-(1 + 1 / (d + 1))) ≤ n) :
+    ∫ p, |empiricalRegularizedCost quadPenalty
+          (Real.toNNReal ((n : ℝ) ^ (-((d + 1) / (d + 2))))) c p.1 p.2 -
+          (transportCostBddBelow (fun z ↦ (c z : EReal)) μ ν lb).toReal|
+        ∂((Measure.pi fun _ : Fin n ↦ μ).prod (Measure.pi fun _ : Fin n ↦ ν)) ≤
+      ((L + A / 2) + 8 * √2 * M * √(L + A / 2)) * (n : ℝ) ^ (-(1 / (d + 2))) +
+        2 * M * (n : ℝ) ^ (-(1 / 2 : ℝ)) := by
+  sorry
+
+/-- 12.6 Instance, the quadratic cost: for `μ`, `ν` carried by `Metric.closedBall 0 R` in
+`EuclideanSpace ℝ (Fin d)` and `c(x, y) = min(‖x - y‖²/2, 2R²)`, so `M = 2R²`, `θ = 2/(d+2)`,
+`K = 4dR² + 2^{d-1}` and `ε₀ = 1`: for `ε_n = n^{-(d+2)/(d+4)}`,
+`E |Ĉ_{ε_n} - C₀| ≤ (K + 8√2 M √K) n^{-2/(d+4)} + 2M n^{-1/2}`. -/
+theorem integral_abs_empiricalRegularizedCost_sq_le {d : ℕ} (hd : 1 ≤ d) {R : ℝ} (hR : 0 < R)
+    {μ ν : Measure (EuclideanSpace ℝ (Fin d))} [IsProbabilityMeasure μ] [IsProbabilityMeasure ν]
+    (hμ : μ (Metric.closedBall 0 R)ᶜ = 0) (hν : ν (Metric.closedBall 0 R)ᶜ = 0)
+    (lb : IntegrableSplitLowerBound
+      (fun z : EuclideanSpace ℝ (Fin d) × EuclideanSpace ℝ (Fin d) ↦
+        ((min (‖z.1 - z.2‖ ^ 2 / 2) (2 * R ^ 2) : ℝ) : EReal)) μ ν)
+    {n : ℕ} [NeZero n] :
+    ∫ p, |empiricalRegularizedCost quadPenalty
+          (Real.toNNReal ((n : ℝ) ^ (-(((d : ℝ) + 2) / ((d : ℝ) + 4)))))
+          (fun z : EuclideanSpace ℝ (Fin d) × EuclideanSpace ℝ (Fin d) ↦
+            min (‖z.1 - z.2‖ ^ 2 / 2) (2 * R ^ 2)) p.1 p.2 -
+          (transportCostBddBelow (fun z : EuclideanSpace ℝ (Fin d) × EuclideanSpace ℝ (Fin d) ↦
+            ((min (‖z.1 - z.2‖ ^ 2 / 2) (2 * R ^ 2) : ℝ) : EReal)) μ ν lb).toReal|
+        ∂((Measure.pi fun _ : Fin n ↦ μ).prod (Measure.pi fun _ : Fin n ↦ ν)) ≤
+      ((4 * d * R ^ 2 + 2 ^ (d - 1)) + 8 * √2 * (2 * R ^ 2) * √(4 * d * R ^ 2 + 2 ^ (d - 1))) *
+          (n : ℝ) ^ (-(2 / ((d : ℝ) + 4))) +
+        2 * (2 * R ^ 2) * (n : ℝ) ^ (-(1 / 2 : ℝ)) := by
+  sorry
+
 end Layer12
 
 
