@@ -2795,6 +2795,163 @@ theorem nondegenerate_of_concaveOn {d : ℕ} (hd : 1 ≤ d)
         Metric.infDist (WithLp.toLp 2 z) (WithLp.toLp 2 '' π.support) := by
   sorry
 
+
+section ClassD
+
+variable {d : ℕ}
+
+set_option hygiene false in
+local notation "E" => EuclideanSpace ℝ (Fin d)
+
+variable {μ ν μ' ν' : Measure E} [IsProbabilityMeasure μ] [IsProbabilityMeasure ν]
+  [IsProbabilityMeasure μ'] [IsProbabilityMeasure ν']
+  {c c' : E × E → ℝ} {L : ℝ≥0} {ε ε' ε₀ D lam₀ Lam₀ δ₀ q₀ : ℝ} {f g f' g' : E → ℝ}
+  (hd : 1 ≤ d) (hL : 0 < L) (hε₀ : 0 < ε₀) (hD : 0 < D) (hlam₀ : 0 < lam₀) (hlamLam₀ : lam₀ ≤ Lam₀)
+  (hδ₀ : 0 < δ₀) (hδ₀1 : δ₀ ≤ 1) (hq₀ : 0 < q₀) (hq₀1 : q₀ ≤ 1)
+  -- the first datum is in the class `𝔇(ε₀, D, L, λ₀, Λ₀, δ₀, q₀)`
+  (hε : ε₀ ≤ ε) (hc : LipschitzWith L fun z : WithLp 2 (E × E) ↦ c (WithLp.ofLp z))
+  (hμcpt : IsCompact μ.support) (hμconv : Convex ℝ μ.support)
+  (hμdiam : Metric.diam μ.support ≤ D) (hμac : μ ≪ volume)
+  (hdens : ∀ᵐ x ∂(volume : Measure E), x ∈ μ.support →
+    lam₀ ≤ (μ.rnDeriv volume x).toReal ∧ (μ.rnDeriv volume x).toReal ≤ Lam₀)
+  (hball : ∀ x ∈ μ.support, ∀ r : ℝ, 0 < r → δ₀ * min (r ^ d) 1 ≤ (μ (Metric.ball x r)).toReal)
+  (hνcpt : IsCompact ν.support)
+  (hq : q₀ ≤ ⨅ y ∈ ν.support, (ν (Metric.ball y (ε₀ / (8 * L)))).toReal)
+  -- the second datum is in the same class
+  (hε' : ε₀ ≤ ε') (hc' : LipschitzWith L fun z : WithLp 2 (E × E) ↦ c' (WithLp.ofLp z))
+  (hμcpt' : IsCompact μ'.support) (hμconv' : Convex ℝ μ'.support)
+  (hμdiam' : Metric.diam μ'.support ≤ D) (hμac' : μ' ≪ volume)
+  (hdens' : ∀ᵐ x ∂(volume : Measure E), x ∈ μ'.support →
+    lam₀ ≤ (μ'.rnDeriv volume x).toReal ∧ (μ'.rnDeriv volume x).toReal ≤ Lam₀)
+  (hball' : ∀ x ∈ μ'.support, ∀ r : ℝ, 0 < r →
+    δ₀ * min (r ^ d) 1 ≤ (μ' (Metric.ball x r)).toReal)
+  (hνcpt' : IsCompact ν'.support)
+  (hq' : q₀ ≤ ⨅ y ∈ ν'.support, (ν' (Metric.ball y (ε₀ / (8 * L)))).toReal)
+  -- potentials of the two data
+  (hf : LipschitzWith L f) (hg : LipschitzWith L g)
+  (hfoc₁ : ∀ x, ∫ y, max (f x + g y - c (x, y)) 0 ∂ν = ε)
+  (hfoc₂ : ∀ y, ∫ x, max (f x + g y - c (x, y)) 0 ∂μ = ε)
+  (hf' : LipschitzWith L f') (hg' : LipschitzWith L g')
+  (hfoc₁' : ∀ x, ∫ y, max (f' x + g' y - c' (x, y)) 0 ∂ν' = ε')
+  (hfoc₂' : ∀ y, ∫ x, max (f' x + g' y - c' (x, y)) 0 ∂μ' = ε')
+
+include hd hL hε₀ hD hlam₀ hlamLam₀ hδ₀ hδ₀1 hq₀ hq₀1 hε hc hμcpt hμconv hμdiam hμac hdens hball
+  hνcpt hq hε' hc' hμcpt' hμconv' hμdiam' hμac' hdens' hball' hνcpt' hq' hf hg hfoc₁ hfoc₂ hf' hg'
+  hfoc₁' hfoc₂'
+
+/-- 10.2 The uniform forms on the class `𝔇` (stability paper, Corollaries 3.3 and 4.2), the
+class conditions written as hypotheses on each datum (no structure): with `γ_𝔇`, `ϑ_𝔇`,
+`η_𝔇 = ε₀ √ϑ_𝔇/(2γ_𝔇)`, `κ_𝔇`, `η*_𝔇` and `C_𝔇` as in the README, `Δ`, `Δ'` and `Δ̄` the
+quantity `Δ` of `quadratic_potentials_stability` with the norms of `L²(μ ⊗ ν)`, `L²(μ' ⊗ ν')`
+and `L²(μ̄)`, `μ̄ = (μ ⊗ ν + μ' ⊗ ν')/2`: if `max(Δ, Δ') < η_𝔇` then
+`‖h - h'‖_{L²(μ⊗ν)} ≤ γ_𝔇 Δ`, `‖h - h'‖_{L²(μ'⊗ν')} ≤ γ_𝔇 Δ'`, `‖h - h'‖_{L²(μ̄)} ≤ γ_𝔇 Δ̄`; and if
+`Δ_* < η*_𝔇` then `‖h - h'‖_{𝒳×𝒴} ≤ C_𝔇 Δ_*`. -/
+theorem quadratic_potentials_stability_classD {𝒳 𝒴 : Set E}
+    (h𝒳 : μ.support ∪ μ'.support ⊆ 𝒳) (h𝒴 : ν.support ∪ ν'.support ⊆ 𝒴) :
+    let γD : ℝ := 16 * δ₀⁻¹ * max (8 * L / ε₀) 1 ^ d * (Lam₀ ^ 2 / lam₀ ^ 2) *
+      (⌈8 * L * D / ε₀⌉₊ : ℝ) ^ (d + 2) / q₀
+    let ϑD : ℝ := δ₀ * min ((ε₀ / (8 * L)) ^ d) 1 * q₀
+    let ηD : ℝ := ε₀ * √ϑD / (2 * γD)
+    let κD : ℝ := δ₀ * min ((ε₀ / (4 * L)) ^ d) 1
+    let ηsD : ℝ := min ηD (min (ε₀ * q₀ / (2 * (1 + γD))) (ε₀ * κD / (2 * (1 + γD))))
+    let CD : ℝ := (1 + γD) * (q₀⁻¹ + κD⁻¹)
+    let W : ℝ := 2 * L * √((wassersteinEDist 1 μ μ').toReal ^ 2 +
+      (wassersteinEDist 1 ν ν').toReal ^ 2)
+    let μbar : Measure (E × E) := (2 : ℝ≥0∞)⁻¹ • (μ.prod ν + μ'.prod ν')
+    let Δ : ℝ := W + (eLpNorm (fun z ↦ c z - c' z) 2 (μ.prod ν)).toReal + |ε - ε'|
+    let Δ' : ℝ := W + (eLpNorm (fun z ↦ c z - c' z) 2 (μ'.prod ν')).toReal + |ε - ε'|
+    let Δbar : ℝ := W + (eLpNorm (fun z ↦ c z - c' z) 2 μbar).toReal + |ε - ε'|
+    let Δs : ℝ := W + (⨆ z ∈ 𝒳 ×ˢ 𝒴, |c z - c' z|) + |ε - ε'|
+    let H : E × E → ℝ := fun z ↦ f z.1 + g z.2 - (f' z.1 + g' z.2)
+    (max Δ Δ' < ηD →
+      (eLpNorm H 2 (μ.prod ν)).toReal ≤ γD * Δ ∧ (eLpNorm H 2 (μ'.prod ν')).toReal ≤ γD * Δ' ∧
+        (eLpNorm H 2 μbar).toReal ≤ γD * Δbar) ∧
+      (Δs < ηsD → (⨆ z ∈ 𝒳 ×ˢ 𝒴, |H z|) ≤ CD * Δs) := by
+  sorry
+
+/-- 10.3 Stability of the optimal coupling (stability paper, Theorem 5.1): for both data in `𝔇`
+with optimal couplings `π`, `π'` and optimal densities `ζ = (h - c)₊/ε`, `ζ' = (h' - c')₊/ε'`: if
+`max(Δ, Δ') < η_𝔇` then `‖ζ - ζ'‖_{L²(μ̄)} ≤ Δ̂`, `‖π - π'‖_TV ≤ Δ̂/2 + ((A + A')/2) Δ_TV` and
+`W₁(π, π') ≤ D_* Δ̂/2 + √2 ((A + A')/2 + ((√2 + 1) L D_*/4)(1/ε + 1/ε')) Δ_W`, with the README's
+`Δ_W`, `Δ_TV`, `A`, `A'`, `D_*` and `Δ̂`; `‖σ - σ'‖_TV = sup_A |σ(A) - σ'(A)|` over measurable
+`A`, and `W₁` on `E × E` is taken for the metric of `WithLp 2 (E × E)`. -/
+theorem optimal_coupling_stability_classD {π π' : Measure (E × E)}
+    (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν)
+    (lb' : IntegrableSplitLowerBound (fun z ↦ (c' z : EReal)) μ' ν')
+    (hπ : IsRegularizedOptimal quadPenalty ε.toNNReal (fun z ↦ (c z : EReal)) π μ ν (μ.prod ν)
+      lb)
+    (hπ' : IsRegularizedOptimal quadPenalty ε'.toNNReal (fun z ↦ (c' z : EReal)) π' μ' ν'
+      (μ'.prod ν') lb') :
+    let γD : ℝ := 16 * δ₀⁻¹ * max (8 * L / ε₀) 1 ^ d * (Lam₀ ^ 2 / lam₀ ^ 2) *
+      (⌈8 * L * D / ε₀⌉₊ : ℝ) ^ (d + 2) / q₀
+    let ϑD : ℝ := δ₀ * min ((ε₀ / (8 * L)) ^ d) 1 * q₀
+    let ηD : ℝ := ε₀ * √ϑD / (2 * γD)
+    let W : ℝ := √((wassersteinEDist 1 μ μ').toReal ^ 2 + (wassersteinEDist 1 ν ν').toReal ^ 2)
+    let μbar : Measure (E × E) := (2 : ℝ≥0∞)⁻¹ • (μ.prod ν + μ'.prod ν')
+    let Δ : ℝ := 2 * L * W + (eLpNorm (fun z ↦ c z - c' z) 2 (μ.prod ν)).toReal + |ε - ε'|
+    let Δ' : ℝ := 2 * L * W + (eLpNorm (fun z ↦ c z - c' z) 2 (μ'.prod ν')).toReal + |ε - ε'|
+    let Δbar : ℝ := 2 * L * W + (eLpNorm (fun z ↦ c z - c' z) 2 μbar).toReal + |ε - ε'|
+    let TV : Measure E → Measure E → ℝ := fun σ σ' ↦
+      ⨆ (A : Set E) (_ : MeasurableSet A), |(σ A).toReal - (σ' A).toReal|
+    let ΔTV : ℝ := TV μ μ' + TV ν ν'
+    let G : Set (E × E) := (μ.support ∪ μ'.support) ×ˢ (ν.support ∪ ν'.support)
+    let A : ℝ := 1 + 6 * (⨆ z ∈ G, |c z|) / ε
+    let A' : ℝ := 1 + 6 * (⨆ z ∈ G, |c' z|) / ε'
+    let Ds : ℝ := Metric.diam (WithLp.toLp 2 '' ((μ.support ×ˢ ν.support) ∪
+      (μ'.support ×ˢ ν'.support)) : Set (WithLp 2 (E × E)))
+    let cL2 : ℝ := (eLpNorm (fun z ↦ c z - c' z) 2 μbar).toReal
+    let Δhat : ℝ := min ((γD * Δbar + cL2 + A' * |ε - ε'|) / ε)
+      ((γD * Δbar + cL2 + A * |ε - ε'|) / ε')
+    max Δ Δ' < ηD →
+      (eLpNorm (fun z ↦ max (f z.1 + g z.2 - c z) 0 / ε -
+        max (f' z.1 + g' z.2 - c' z) 0 / ε') 2 μbar).toReal ≤ Δhat ∧
+      (⨆ (B : Set (E × E)) (_ : MeasurableSet B), |(π B).toReal - (π' B).toReal|) ≤
+        Δhat / 2 + (A + A') / 2 * ΔTV ∧
+      (wassersteinEDist 1 (π.map (WithLp.toLp 2)) (π'.map (WithLp.toLp 2))).toReal ≤
+        Ds * Δhat / 2 +
+          √2 * ((A + A') / 2 + ((√2 + 1) * L * Ds / 4) * (1 / ε + 1 / ε')) * W := by
+  sorry
+
+/-- 10.3 Stability of the support (stability paper, Theorem 6.1): for both data in `𝔇`, with
+`Σ = spt π`, `Σ' = spt π'`, `σ = h - c`, `σ' = h' - c'` satisfying the exterior nondegeneracy
+`σ(z) ≤ -a · infDist z Σ` on `(Ω_μ × Ω_ν) \ Σ` (and the same for the primed data), `a > 0`,
+`Δ_Ω = (hausdorffDist Ω_μ Ω_μ'² + hausdorffDist Ω_ν Ω_ν'²)^{1/2}` and
+`δ_* = C_𝔇 Δ_* + ‖c - c'‖_{𝒳×𝒴}`: if `Δ_* < η*_𝔇` then
+`hausdorffDist Σ Σ' ≤ (1 + (√2 + 1) L/a) Δ_Ω + δ_*/a`. Distances in `E × E` are those of
+`WithLp 2 (E × E)`. -/
+theorem hausdorffDist_support_le_classD {𝒳 𝒴 : Set E} (h𝒳 : μ.support ∪ μ'.support ⊆ 𝒳)
+    (h𝒴 : ν.support ∪ ν'.support ⊆ 𝒴) {π π' : Measure (E × E)}
+    (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν)
+    (lb' : IntegrableSplitLowerBound (fun z ↦ (c' z : EReal)) μ' ν')
+    (hπ : IsRegularizedOptimal quadPenalty ε.toNNReal (fun z ↦ (c z : EReal)) π μ ν (μ.prod ν)
+      lb)
+    (hπ' : IsRegularizedOptimal quadPenalty ε'.toNNReal (fun z ↦ (c' z : EReal)) π' μ' ν'
+      (μ'.prod ν') lb')
+    {a : ℝ} (ha : 0 < a)
+    (hnd : ∀ z ∈ (μ.support ×ˢ ν.support) \ π.support, f z.1 + g z.2 - c z ≤
+      -a * Metric.infDist (WithLp.toLp 2 z) (WithLp.toLp 2 '' π.support))
+    (hnd' : ∀ z ∈ (μ'.support ×ˢ ν'.support) \ π'.support, f' z.1 + g' z.2 - c' z ≤
+      -a * Metric.infDist (WithLp.toLp 2 z) (WithLp.toLp 2 '' π'.support)) :
+    let γD : ℝ := 16 * δ₀⁻¹ * max (8 * L / ε₀) 1 ^ d * (Lam₀ ^ 2 / lam₀ ^ 2) *
+      (⌈8 * L * D / ε₀⌉₊ : ℝ) ^ (d + 2) / q₀
+    let ϑD : ℝ := δ₀ * min ((ε₀ / (8 * L)) ^ d) 1 * q₀
+    let ηD : ℝ := ε₀ * √ϑD / (2 * γD)
+    let κD : ℝ := δ₀ * min ((ε₀ / (4 * L)) ^ d) 1
+    let ηsD : ℝ := min ηD (min (ε₀ * q₀ / (2 * (1 + γD))) (ε₀ * κD / (2 * (1 + γD))))
+    let CD : ℝ := (1 + γD) * (q₀⁻¹ + κD⁻¹)
+    let Δs : ℝ := 2 * L * √((wassersteinEDist 1 μ μ').toReal ^ 2 +
+        (wassersteinEDist 1 ν ν').toReal ^ 2) + (⨆ z ∈ 𝒳 ×ˢ 𝒴, |c z - c' z|) + |ε - ε'|
+    let ΔΩ : ℝ := √(Metric.hausdorffDist μ.support μ'.support ^ 2 +
+      Metric.hausdorffDist ν.support ν'.support ^ 2)
+    let δs : ℝ := CD * Δs + ⨆ z ∈ 𝒳 ×ˢ 𝒴, |c z - c' z|
+    Δs < ηsD →
+      Metric.hausdorffDist (WithLp.toLp 2 '' π.support : Set (WithLp 2 (E × E)))
+          (WithLp.toLp 2 '' π'.support) ≤
+        (1 + (√2 + 1) * L / a) * ΔΩ + δs / a := by
+  sorry
+
+end ClassD
+
 end Layer10
 
 /-! ## Layer 11: sparsity -/
