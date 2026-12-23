@@ -2195,6 +2195,125 @@ theorem hasSubgaussianMGF_empiricalRegularizedCost {ε : ℝ≥0} (hε : 0 < ε)
         | .inr _ => ν) := by
   sorry
 
+
+include hconv hcont h1 hsl hsc hdiff in
+/-- 12.2 The bias (González-Sanz–Nutz–Stromme, Proposition 3.1): with population potentials
+`(φ, ψ)` (bounded measurable maximizers of the dual value, normalized as in §2.2 by
+`|φ - ε h'(1)/2| ≤ 2M`, `|ψ - ε h'(1)/2| ≤ 2M`) and the optimal density
+`ρ = (h*)'((φ ⊕ ψ - c)/ε)`, `0 ≤ E Ĉ - C_ε ≤ 8M (Var_{μ⊗ν}(ρ)/n)^{1/2}`. `E` is the integral
+against `(Measure.pi fun _ ↦ μ).prod (Measure.pi fun _ ↦ ν)`, as the README writes it here, and
+`C_ε` is the real value `toReal` of the regularized cost. -/
+theorem integral_empiricalRegularizedCost_sub_le {ε : ℝ≥0} (hε : 0 < ε) {c : X × Y → ℝ}
+    (hc : Measurable c) {M : ℝ} (hcM : ∀ z, |c z| ≤ M) {μ : Measure X} {ν : Measure Y}
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν]
+    (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν) {n : ℕ} [NeZero n]
+    {φ : X → ℝ} {ψ : Y → ℝ} (hφ : IsBoundedMeasurable φ) (hψ : IsBoundedMeasurable ψ)
+    (hmax : ∀ φ' ψ', IsBoundedMeasurable φ' → IsBoundedMeasurable ψ' →
+      regularizedDualValue h ε c μ ν φ' ψ' ≤ regularizedDualValue h ε c μ ν φ ψ)
+    (hφM : ∀ x, |φ x - ε * deriv h 1 / 2| ≤ 2 * M) (hψM : ∀ y, |ψ y - ε * deriv h 1 / 2| ≤ 2 * M) :
+    0 ≤ (∫ p, empiricalRegularizedCost h ε c p.1 p.2
+          ∂((Measure.pi fun _ : Fin n ↦ μ).prod (Measure.pi fun _ : Fin n ↦ ν))) -
+        (regularizedTransportCost h ε (fun z ↦ (c z : EReal)) μ ν (μ.prod ν) lb).toReal ∧
+      (∫ p, empiricalRegularizedCost h ε c p.1 p.2
+          ∂((Measure.pi fun _ : Fin n ↦ μ).prod (Measure.pi fun _ : Fin n ↦ ν))) -
+        (regularizedTransportCost h ε (fun z ↦ (c z : EReal)) μ ν (μ.prod ν) lb).toReal ≤
+      8 * M * √(ProbabilityTheory.variance
+        (fun z : X × Y ↦ penaltyConjDeriv h ((φ z.1 + ψ z.2 - c z) / ε)) (μ.prod ν) / n) := by
+  sorry
+
+include hconv hcont h1 hsl hsc hdiff in
+/-- 12.4 The mean square error (González-Sanz–Nutz–Stromme, Corollary 3.2, with the constants of
+§2.2): `E (Ĉ - C_ε)² ≤ (64 M² Var_{μ⊗ν}(ρ) + 4M²)/n`, in the setting of
+`integral_empiricalRegularizedCost_sub_le`. -/
+theorem integral_sq_empiricalRegularizedCost_sub_le {ε : ℝ≥0} (hε : 0 < ε) {c : X × Y → ℝ}
+    (hc : Measurable c) {M : ℝ} (hcM : ∀ z, |c z| ≤ M) {μ : Measure X} {ν : Measure Y}
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν]
+    (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν) {n : ℕ} [NeZero n]
+    {φ : X → ℝ} {ψ : Y → ℝ} (hφ : IsBoundedMeasurable φ) (hψ : IsBoundedMeasurable ψ)
+    (hmax : ∀ φ' ψ', IsBoundedMeasurable φ' → IsBoundedMeasurable ψ' →
+      regularizedDualValue h ε c μ ν φ' ψ' ≤ regularizedDualValue h ε c μ ν φ ψ)
+    (hφM : ∀ x, |φ x - ε * deriv h 1 / 2| ≤ 2 * M) (hψM : ∀ y, |ψ y - ε * deriv h 1 / 2| ≤ 2 * M) :
+    ∫ p, (empiricalRegularizedCost h ε c p.1 p.2 -
+          (regularizedTransportCost h ε (fun z ↦ (c z : EReal)) μ ν (μ.prod ν) lb).toReal) ^ 2
+        ∂((Measure.pi fun _ : Fin n ↦ μ).prod (Measure.pi fun _ : Fin n ↦ ν)) ≤
+      (64 * M ^ 2 * ProbabilityTheory.variance
+          (fun z : X × Y ↦ penaltyConjDeriv h ((φ z.1 + ψ z.2 - c z) / ε)) (μ.prod ν) +
+        4 * M ^ 2) / n := by
+  sorry
+
+/-- 12.4 For `quadPenalty`, with potentials normalized as in §2.2, the optimal density
+`ρ = (1 + (φ ⊕ ψ - c)/ε)₊` has `Var(ρ) ≤ 5M/ε`; hence
+`E (Ĉ - C_ε)² ≤ (320 M³/ε + 4M²)/n`. -/
+theorem variance_quadPenalty_density_le {ε : ℝ≥0} (hε : 0 < ε) {c : X × Y → ℝ}
+    (hc : Measurable c) {M : ℝ} (hcM : ∀ z, |c z| ≤ M) {μ : Measure X} {ν : Measure Y}
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν]
+    (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν) {n : ℕ} [NeZero n]
+    {φ : X → ℝ} {ψ : Y → ℝ} (hφ : IsBoundedMeasurable φ) (hψ : IsBoundedMeasurable ψ)
+    (hmax : ∀ φ' ψ', IsBoundedMeasurable φ' → IsBoundedMeasurable ψ' →
+      regularizedDualValue quadPenalty ε c μ ν φ' ψ' ≤ regularizedDualValue quadPenalty ε c μ ν φ ψ)
+    (hφM : ∀ x, |φ x - ε * deriv quadPenalty 1 / 2| ≤ 2 * M)
+    (hψM : ∀ y, |ψ y - ε * deriv quadPenalty 1 / 2| ≤ 2 * M) :
+    ProbabilityTheory.variance
+        (fun z : X × Y ↦ penaltyConjDeriv quadPenalty ((φ z.1 + ψ z.2 - c z) / ε)) (μ.prod ν) ≤
+      5 * M / ε ∧
+    ∫ p, (empiricalRegularizedCost quadPenalty ε c p.1 p.2 -
+          (regularizedTransportCost quadPenalty ε (fun z ↦ (c z : EReal)) μ ν (μ.prod ν)
+            lb).toReal) ^ 2
+        ∂((Measure.pi fun _ : Fin n ↦ μ).prod (Measure.pi fun _ : Fin n ↦ ν)) ≤
+      (320 * M ^ 3 / ε + 4 * M ^ 2) / n := by
+  sorry
+
+/-- 12.6 For `quadPenalty` and the optimal coupling `π_ε` with density `ρ_ε` against `μ ⊗ ν`:
+`Var(ρ_ε) = 2 densityPenalty quadPenalty π_ε (μ ⊗ ν) ≤ 2 (C_ε - C₀)/ε`, with `C₀` the real value
+of `transportCostBddBelow`. -/
+theorem variance_rnDeriv_quadPenalty_le {ε : ℝ≥0} (hε : 0 < ε) {c : X × Y → ℝ}
+    (hc : Measurable c) {M : ℝ} (hcM : ∀ z, |c z| ≤ M) {μ : Measure X} {ν : Measure Y}
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν]
+    (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν) {π : Measure (X × Y)}
+    (hπ : IsRegularizedOptimal quadPenalty ε (fun z ↦ (c z : EReal)) π μ ν (μ.prod ν) lb) :
+    ProbabilityTheory.variance (fun z ↦ (π.rnDeriv (μ.prod ν) z).toReal) (μ.prod ν) =
+        2 * (densityPenalty quadPenalty π (μ.prod ν)).toReal ∧
+      ProbabilityTheory.variance (fun z ↦ (π.rnDeriv (μ.prod ν) z).toReal) (μ.prod ν) ≤
+        2 * ((regularizedTransportCost quadPenalty ε (fun z ↦ (c z : EReal)) μ ν (μ.prod ν)
+            lb).toReal - (transportCostBddBelow (fun z ↦ (c z : EReal)) μ ν lb).toReal) / ε := by
+  sorry
+
+/-- 12.6 The mean square error and the error against `C₀` for `quadPenalty`:
+`E (Ĉ_ε - C_ε)² ≤ (128 M² (C_ε - C₀)/ε + 4M²)/n` and
+`E |Ĉ_ε - C₀| ≤ (C_ε - C₀) + ((128 M² (C_ε - C₀)/ε + 4M²)/n)^{1/2}`. -/
+theorem integral_abs_empiricalRegularizedCost_quadPenalty_sub_le {ε : ℝ≥0} (hε : 0 < ε)
+    {c : X × Y → ℝ} (hc : Measurable c) {M : ℝ} (hcM : ∀ z, |c z| ≤ M) {μ : Measure X}
+    {ν : Measure Y} [IsProbabilityMeasure μ] [IsProbabilityMeasure ν]
+    (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν) {n : ℕ} [NeZero n] :
+    let Cε := (regularizedTransportCost quadPenalty ε (fun z ↦ (c z : EReal)) μ ν (μ.prod ν)
+      lb).toReal
+    let C₀ := (transportCostBddBelow (fun z ↦ (c z : EReal)) μ ν lb).toReal
+    (∫ p, (empiricalRegularizedCost quadPenalty ε c p.1 p.2 - Cε) ^ 2
+        ∂((Measure.pi fun _ : Fin n ↦ μ).prod (Measure.pi fun _ : Fin n ↦ ν)) ≤
+      (128 * M ^ 2 * (Cε - C₀) / ε + 4 * M ^ 2) / n) ∧
+    ∫ p, |empiricalRegularizedCost quadPenalty ε c p.1 p.2 - C₀|
+        ∂((Measure.pi fun _ : Fin n ↦ μ).prod (Measure.pi fun _ : Fin n ↦ ν)) ≤
+      (Cε - C₀) + √((128 * M ^ 2 * (Cε - C₀) / ε + 4 * M ^ 2) / n) := by
+  sorry
+
+/-- 12.6 Tuning: if `C_ε - C₀ ≤ K ε^θ` for `0 < ε ≤ ε₀`, with `K > 0` and `0 < θ ≤ 1`, then for
+`n ≥ ε₀^{-(1+θ)}` and `ε_n = n^{-1/(1+θ)}`,
+`E |Ĉ_{ε_n} - C₀| ≤ (K + 8√2 M √K) n^{-θ/(1+θ)} + 2M n^{-1/2}`. `ε_n` enters the regularized
+cost through `Real.toNNReal`. -/
+theorem integral_abs_empiricalRegularizedCost_tuned_le {c : X × Y → ℝ} (hc : Measurable c)
+    {M : ℝ} (hcM : ∀ z, |c z| ≤ M) {μ : Measure X} {ν : Measure Y} [IsProbabilityMeasure μ]
+    [IsProbabilityMeasure ν] (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν)
+    {K θ ε₀ : ℝ} (hK : 0 < K) (hθ : 0 < θ) (hθ1 : θ ≤ 1) (hε₀ : 0 < ε₀)
+    (hrate : ∀ ε : ℝ≥0, 0 < ε → (ε : ℝ) ≤ ε₀ →
+      (regularizedTransportCost quadPenalty ε (fun z ↦ (c z : EReal)) μ ν (μ.prod ν) lb).toReal -
+          (transportCostBddBelow (fun z ↦ (c z : EReal)) μ ν lb).toReal ≤ K * (ε : ℝ) ^ θ)
+    {n : ℕ} [NeZero n] (hn : ε₀ ^ (-(1 + θ)) ≤ n) :
+    ∫ p, |empiricalRegularizedCost quadPenalty (Real.toNNReal ((n : ℝ) ^ (-(1 / (1 + θ))))) c
+          p.1 p.2 - (transportCostBddBelow (fun z ↦ (c z : EReal)) μ ν lb).toReal|
+        ∂((Measure.pi fun _ : Fin n ↦ μ).prod (Measure.pi fun _ : Fin n ↦ ν)) ≤
+      (K + 8 * √2 * M * √K) * (n : ℝ) ^ (-(θ / (1 + θ))) + 2 * M * (n : ℝ) ^ (-(1 / 2 : ℝ)) := by
+  sorry
+
 end Layer12
 
 
