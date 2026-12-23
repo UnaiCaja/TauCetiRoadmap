@@ -1,0 +1,1704 @@
+import Mathlib
+import TauCeti.Analysis.Convex.FenchelRockafellar
+import TauCeti.Data.Matrix.EntropicTransport
+import TauCeti.InformationTheory.KullbackLeibler.Projection
+import TauCeti.InformationTheory.KullbackLeibler.Variational
+import TauCeti.MeasureTheory.Function.Lusin
+import TauCeti.MeasureTheory.Measure.LowerSemicontinuousLintegral
+import TauCeti.MeasureTheory.OptimalTransport.Compactness
+import TauCeti.MeasureTheory.OptimalTransport.Cost.Basic
+import TauCeti.MeasureTheory.OptimalTransport.Cost.BoundedBelow
+import TauCeti.MeasureTheory.OptimalTransport.Coupling
+import TauCeti.MeasureTheory.OptimalTransport.Duality.Basic
+import TauCeti.MeasureTheory.OptimalTransport.Entropic.Basic
+import TauCeti.MeasureTheory.OptimalTransport.Entropic.Duality
+import TauCeti.MeasureTheory.OptimalTransport.Entropic.Dynamic
+import TauCeti.MeasureTheory.OptimalTransport.Entropic.ZeroTemperature
+import TauCeti.MeasureTheory.OptimalTransport.ProportionalFitting
+import TauCeti.MeasureTheory.OptimalTransport.Stability
+import TauCeti.Topology.Semicontinuity.GammaConvergence
+
+/-!
+# Regularized optimal transport: target signatures
+
+The roadmap is `README.md`; this file is not the roadmap. It states the roadmap's definitions and
+headline results against the pinned Mathlib and Tau Ceti: every statement is a `sorry`-bodied
+theorem and every definition has a real body. It is not an exhaustive list of targets.
+
+The hypotheses on the penalty function `h : ℝ → ℝ` are carried separately, as `variable`s
+included theorem by theorem; no predicate bundles them. The README's least-penalty optimal plan
+`π°` is written `πₘ`, as `°` is not an identifier character.
+
+The carriers are Mathlib's `InformationTheory.klDiv` and `InformationTheory.klFun`, measures with
+`Measure.rnDeriv`, `Measure.map`, `Measure.prod`, `Measure.withDensity`, `Measure.support`,
+`ProbabilityMeasure` with
+its weak topology, `EReal`, and `SimpleGraph.ConnectedComponent`; and
+Tau Ceti's couplings `TauCeti.IsCoupling` and `TauCeti.Coupling`, the signed interface
+`TauCeti.IntegrableSplitLowerBound`, `TauCeti.planCostBddBelow` and
+`TauCeti.transportCostBddBelow`, `TauCeti.transportCost`, optimal couplings
+`TauCeti.IsOptimalCoupling`, the dual value `TauCeti.kantorovichDualValue`, the entropic
+`TauCeti.entropicTransportCost` and `TauCeti.entropicDualValue`, the dynamic
+`TauCeti.dynamicSchroedingerValue`, the finite matrices `Matrix.transportPolytope`,
+proportional fitting `MeasureTheory.Measure.fitLaw` and
+`MeasureTheory.Measure.proportionalFitting`, and Γ-convergence `TauCeti.TendstoGamma`.
+-/
+
+open MeasureTheory InformationTheory Set Filter TauCeti
+open scoped ENNReal NNReal Topology
+
+noncomputable section
+
+namespace TauCetiRoadmap.RegularizedOptimalTransport
+
+/-! ## Pinned conventions -/
+
+section Definitions
+
+variable {Ω X Y : Type*} [MeasurableSpace Ω] [MeasurableSpace X] [MeasurableSpace Y]
+
+open scoped Classical in
+/-- Pinned conventions, §0.2. The penalty functional, the README's body verbatim: when `π ≪ P`,
+the integral of the positive part of `h (dπ/dP)` minus the integral of its negative part, with
+the truncated subtraction of `ℝ≥0∞` (`-h (…)` elaborates as `-(h (…))`); `∞` otherwise. For
+probability measures and a penalty function the subtraction is exact (Jensen's inequality,
+`lintegral_ofReal_neg_le`); for other measures the value is junk. -/
+def densityPenalty (h : ℝ → ℝ) (π P : Measure Ω) : ℝ≥0∞ :=
+  if π ≪ P then
+    ∫⁻ z, ENNReal.ofReal (h (π.rnDeriv P z).toReal) ∂P -
+      ∫⁻ z, ENNReal.ofReal (-h (π.rnDeriv P z).toReal) ∂P
+  else ∞
+
+/-- Pinned conventions, §0.1. The conjugate `h*(s) = sup_{t ≥ 0} (s t - h t)`, a real supremum. -/
+def penaltyConj (h : ℝ → ℝ) (s : ℝ) : ℝ :=
+  ⨆ t : Set.Ici (0 : ℝ), s * t - h t
+
+/-- Pinned conventions, §0.1. The derivative `(h*)'` of the conjugate. -/
+def penaltyConjDeriv (h : ℝ → ℝ) : ℝ → ℝ :=
+  deriv (penaltyConj h)
+
+/-- Pinned conventions, §0.1. The quadratic penalty function `(t - 1)²/2`. -/
+def quadPenalty (t : ℝ) : ℝ :=
+  (t - 1) ^ 2 / 2
+
+/-- Pinned conventions, §0.1. The power penalty function
+`(t^p - 1 - p (t - 1))/(p (p - 1))` with the real power. -/
+def powPenalty (p : ℝ) (t : ℝ) : ℝ :=
+  (t ^ p - 1 - p * (t - 1)) / (p * (p - 1))
+
+/-- Pinned conventions, §1.1. The regularized transport cost
+`⨅ π, ∫ c dπ + ε * densityPenalty h π P` in `EReal`, the README's body verbatim (Lean coerces `ε`
+through `ℝ≥0∞`); at `ε = 0` the penalty term is `0 * ⊤ = 0`. -/
+def regularizedTransportCost (h : ℝ → ℝ) (ε : ℝ≥0) (c : X × Y → EReal) (μ : Measure X)
+    (ν : Measure Y) (P : Measure (X × Y)) (lb : IntegrableSplitLowerBound c μ ν) : EReal :=
+  ⨅ (π : Measure (X × Y)) (hπ : IsCoupling π μ ν),
+    planCostBddBelow π hπ lb + ε * densityPenalty h π P
+
+/-- Pinned conventions, §1.1. An optimal coupling attains the regularized cost; the structure
+extends `IsCoupling` as `TauCeti.IsOptimalCoupling` does. -/
+structure IsRegularizedOptimal (h : ℝ → ℝ) (ε : ℝ≥0) (c : X × Y → EReal)
+    (π : Measure (X × Y)) (μ : Measure X) (ν : Measure Y) (P : Measure (X × Y))
+    (lb : IntegrableSplitLowerBound c μ ν) : Prop extends IsCoupling π μ ν where
+  /-- An optimal coupling attains the regularized cost. -/
+  objective_eq :
+    planCostBddBelow π toIsCoupling lb + ε * densityPenalty h π P =
+      regularizedTransportCost h ε c μ ν P lb
+
+/-- Pinned conventions, §2.1. The dual value of bounded measurable potentials `φ`, `ψ` for a
+bounded measurable real cost, with `P = μ ⊗ ν`. At `ε = 0` the body is
+`∫ φ dμ + ∫ ψ dν` (`x / 0 = 0`), a junk value: `regularizedDualValue_klFun`, `_gauge` and
+`_congr_ae` hold for every `ε` and say nothing at `ε = 0`; every other statement assumes
+`0 < ε`. -/
+def regularizedDualValue (h : ℝ → ℝ) (ε : ℝ≥0) (c : X × Y → ℝ) (μ : Measure X) (ν : Measure Y)
+    (φ : X → ℝ) (ψ : Y → ℝ) : ℝ :=
+  kantorovichDualValue μ ν φ ψ -
+    ε * ∫ z, penaltyConj h ((φ z.1 + ψ z.2 - c z) / ε) ∂(μ.prod ν)
+
+/-- 2.2 The `(c, ε, h)`-transform of `φ`: the value at `y` is the least `t` with
+`1 ≤ ∫ (h*)'((φ x + t - c (x, y))/ε) dμ(x)`, the README's pinned body. For regular `h` and
+bounded measurable `φ` it is the unique root of `∫ (h*)'(…) dμ = 1`. The transform in the other
+variable is the same definition for the swapped cost `c ∘ Prod.swap`. -/
+def regularizedTransform (h : ℝ → ℝ) (ε : ℝ≥0) (c : X × Y → ℝ) (μ : Measure X)
+    (φ : X → ℝ) : Y → ℝ :=
+  fun y ↦ sInf {t : ℝ | 1 ≤ ∫ x, penaltyConjDeriv h ((φ x + t - c (x, y)) / ε) ∂μ}
+
+/-- 4.1 The potentials of the generalized Sinkhorn algorithm in the variable `y`: `ψ₀`, then
+`ψ_{n+1}` is the `y`-transform of `φ_n`, itself the `x`-transform of `ψ_n`. -/
+def sinkhornSecond (h : ℝ → ℝ) (ε : ℝ≥0) (c : X × Y → ℝ) (μ : Measure X) (ν : Measure Y)
+    (ψ₀ : Y → ℝ) : ℕ → Y → ℝ
+  | 0 => ψ₀
+  | n + 1 =>
+    regularizedTransform h ε c μ
+      (regularizedTransform h ε (c ∘ Prod.swap) ν (sinkhornSecond h ε c μ ν ψ₀ n))
+
+/-- 4.1 The generalized Sinkhorn sequence of pairs `(φ_n, ψ_n)`, `n ≥ 0`: `φ_n` is the transform
+of `ψ_n` in the variable `x` (the transform of the swapped cost against `ν`), and `ψ_{n+1}` the
+transform of `φ_n` in `y`. -/
+def regularizedSinkhorn (h : ℝ → ℝ) (ε : ℝ≥0) (c : X × Y → ℝ) (μ : Measure X) (ν : Measure Y)
+    (ψ₀ : Y → ℝ) (n : ℕ) : (X → ℝ) × (Y → ℝ) :=
+  (regularizedTransform h ε (c ∘ Prod.swap) ν (sinkhornSecond h ε c μ ν ψ₀ n),
+    sinkhornSecond h ε c μ ν ψ₀ n)
+
+/-- 4.1 The candidate coupling `π_n = (μ ⊗ ν).withDensity ((h*)' ∘ ((φ ⊕ ψ - c)/ε))` of a pair of
+potentials (the README writes `π_n` and `π'_n` without naming the construction). -/
+def potentialPlan (h : ℝ → ℝ) (ε : ℝ≥0) (c : X × Y → ℝ) (μ : Measure X) (ν : Measure Y)
+    (φ : X → ℝ) (ψ : Y → ℝ) : Measure (X × Y) :=
+  (μ.prod ν).withDensity fun z ↦
+    ENNReal.ofReal (penaltyConjDeriv h ((φ z.1 + ψ z.2 - c z) / ε))
+
+/-- Layer 6. The dual value in Nutz's normalization, for potentials `f`, `g` integrable for `μ`
+and `ν`, a cost `c`, and the product reference `P = μ' ⊗ ν'`. -/
+def quadraticDualValue (ε : ℝ≥0) (c : X × Y → ℝ) (μ : Measure X) (ν : Measure Y)
+    (μ' : Measure X) (ν' : Measure Y) (f : X → ℝ) (g : Y → ℝ) : EReal :=
+  (∫ x, f x ∂μ + ∫ y, g y ∂ν : EReal) -
+    (1 / (2 * ε)) * ∫⁻ z, ENNReal.ofReal (max (f z.1 + g z.2 - c z) 0 ^ 2) ∂(μ'.prod ν')
+
+/-- 7.1 The path-space regularized cost: the cost of `Q` is that of the coupling `Q.map e`. -/
+def dynamicRegularizedTransportCost (h : ℝ → ℝ) (ε : ℝ≥0) (c : X × Y → EReal) (R : Measure Ω)
+    (e : Ω → X × Y) (μ : Measure X) (ν : Measure Y) (lb : IntegrableSplitLowerBound c μ ν) :
+    EReal :=
+  ⨅ (Q : Measure Ω) (hQ : IsCoupling (Q.map e) μ ν),
+    planCostBddBelow (Q.map e) hQ lb + ε * densityPenalty h Q R
+
+end Definitions
+
+namespace Matrix
+
+variable {ι κ : Type*} [Fintype ι] [Fintype κ]
+
+/-- 3.1 The objective of the finite program at a matrix `π`:
+`∑ C_ij π_ij + ε ∑ a_i b_j h(π_ij/(a_i b_j))`. -/
+def regularizedObjective (h : ℝ → ℝ) (ε : ℝ≥0) (C : _root_.Matrix ι κ ℝ) (a : ι → ℝ)
+    (b : κ → ℝ) (π : _root_.Matrix ι κ ℝ) : ℝ :=
+  ∑ i, ∑ j, C i j * π i j + ε * ∑ i, ∑ j, a i * b j * h (π i j / (a i * b j))
+
+/-- 3.1 The finite regularized value: the minimum of `regularizedObjective` over the
+transportation polytope. Weights are real vectors `a`, `b` and the polytope is Tau Ceti's
+`Matrix.transportPolytope a b`, as for `Matrix.entropicTransportValue`. -/
+def regularizedValue (h : ℝ → ℝ) (ε : ℝ≥0) (C : _root_.Matrix ι κ ℝ) (a : ι → ℝ) (b : κ → ℝ) : ℝ :=
+  sInf (regularizedObjective h ε C a b '' _root_.Matrix.transportPolytope a b)
+
+end Matrix
+
+/-- 3.1 The measure on a finite type with weights `a`. -/
+def weightMeasure {ι : Type*} [Fintype ι] [MeasurableSpace ι] (a : ι → ℝ) : Measure ι :=
+  ∑ i, ENNReal.ofReal (a i) • Measure.dirac i
+
+/-- Layers 2 and 4. A bounded measurable real function, the class of potentials and costs. -/
+def IsBoundedMeasurable {α : Type*} [MeasurableSpace α] (f : α → ℝ) : Prop :=
+  Measurable f ∧ ∃ C : ℝ, ∀ x, |f x| ≤ C
+
+/-- 2.4 The oscillation `Δ_X(c) = sup_{x, x'} sup_y |c(x, y) - c(x', y)|` of a cost in the first
+variable (a real supremum; the cost is bounded where it is used). -/
+def oscFst {X Y : Type*} (c : X × Y → ℝ) : ℝ :=
+  ⨆ (x : X) (x' : X) (y : Y), |c (x, y) - c (x', y)|
+
+/-- 2.4 The oscillation `Δ_Y(c)` of a cost in the second variable. -/
+def oscSnd {X Y : Type*} (c : X × Y → ℝ) : ℝ :=
+  ⨆ (x : X) (y : Y) (y' : Y), |c (x, y) - c (x, y')|
+
+/-- Pinned conventions, §0.1. The slope at zero `h'(0) ∈ [-∞, ∞)`, in `EReal`: the infimum of
+the difference quotients `(h t - h 0)/t`, `t > 0`, which for a penalty function is their limit as
+`t ↓ 0`, the right derivative of `h` at `0`. -/
+def penaltyDerivZero (h : ℝ → ℝ) : EReal :=
+  ⨅ t : Set.Ioi (0 : ℝ), (((h t - h 0) / t : ℝ) : EReal)
+
+/-! ## Layer 0: penalty functions and the penalty functional -/
+
+section Layer0
+
+variable {Ω Z : Type*} [MeasurableSpace Ω] [MeasurableSpace Z]
+variable {h h' : ℝ → ℝ}
+variable (hconv : ConvexOn ℝ (Ici 0) h) (hcont : ContinuousOn h (Ici 0)) (h1 : h 1 = 0)
+  (hsl : Tendsto (fun t ↦ h t / t) atTop atTop)
+  (hsc : StrictConvexOn ℝ (Ici 0) h)
+
+include hconv hcont h1 hsl in
+/-- 0.1 Fenchel–Young: `s t ≤ h t + h*(s)` for `t ≥ 0` and superlinear `h`. -/
+theorem fenchelYoung (s t : ℝ) (ht : 0 ≤ t) : s * t ≤ h t + penaltyConj h s := by
+  sorry
+
+include hconv hcont h1 hsl in
+/-- 0.1 For superlinear `h` the supremum defining `h*(s)` is attained. -/
+theorem exists_penaltyConj_eq (s : ℝ) : ∃ t : ℝ, 0 ≤ t ∧ penaltyConj h s = s * t - h t := by
+  sorry
+
+include hconv hcont h1 in
+/-- 0.1 A penalty function has a subgradient at `1`: a real `a` with `a * (t - 1) ≤ h t` for all
+`t ≥ 0` (Pinned conventions), as `1` is an interior point of `[0, ∞)`. -/
+theorem exists_subgradient_one : ∃ a : ℝ, ∀ t, 0 ≤ t → a * (t - 1) ≤ h t := by
+  sorry
+
+include hconv hcont h1 hsl in
+/-- 0.1 `h*` is convex, monotone and continuous, with `h* s ≥ s` and `h* s ≥ -h 0`; and
+`h* s = s` exactly when `s` is a subgradient of `h` at `1`. -/
+theorem penaltyConj_basic :
+    ConvexOn ℝ univ (penaltyConj h) ∧ Monotone (penaltyConj h) ∧ Continuous (penaltyConj h) ∧
+      (∀ s, s ≤ penaltyConj h s) ∧ (∀ s, -h 0 ≤ penaltyConj h s) ∧
+      ∀ s, penaltyConj h s = s ↔ ∀ t, 0 ≤ t → s * (t - 1) ≤ h t := by
+  sorry
+
+include hconv hcont h1 hsl hsc in
+/-- 0.1 For strictly convex superlinear `h`, `h*` is differentiable on `ℝ`; `(h*)'` is
+continuous, monotone and nonnegative, tends to `0` at `-∞` and to `∞` at `∞`; and
+`(h*)'(s) = 1` exactly when `s` is a subgradient of `h` at `1`. -/
+theorem penaltyConj_differentiable :
+    Differentiable ℝ (penaltyConj h) ∧ Continuous (penaltyConjDeriv h) ∧
+      Monotone (penaltyConjDeriv h) ∧ (∀ s, 0 ≤ penaltyConjDeriv h s) ∧
+      Tendsto (penaltyConjDeriv h) atBot (𝓝 0) ∧ Tendsto (penaltyConjDeriv h) atTop atTop ∧
+      ∀ s, penaltyConjDeriv h s = 1 ↔ ∀ t, 0 ≤ t → s * (t - 1) ≤ h t := by
+  sorry
+
+include hconv hcont h1 hsl hsc in
+/-- 0.1 If `h` is differentiable at `1`, then `(h*)'(h'(1)) = 1`. -/
+theorem penaltyConjDeriv_deriv_one (hd : DifferentiableAt ℝ h 1) :
+    penaltyConjDeriv h (deriv h 1) = 1 := by
+  sorry
+
+include hconv hcont h1 hsl hsc in
+/-- 0.1 Equality in Fenchel–Young holds exactly when `t = (h*)'(s)`. -/
+theorem fenchelYoung_eq_iff (s t : ℝ) (ht : 0 ≤ t) :
+    s * t = h t + penaltyConj h s ↔ t = penaltyConjDeriv h s := by
+  sorry
+
+include hconv hcont h1 hsl hsc in
+/-- 0.1 `(h*)'(s) = 0` exactly when `s ≤ h'(0)`, read as `(s : EReal) ≤ penaltyDerivZero h`
+(Pinned conventions). -/
+theorem penaltyConjDeriv_eq_zero_iff (s : ℝ) :
+    penaltyConjDeriv h s = 0 ↔ (s : EReal) ≤ penaltyDerivZero h := by
+  sorry
+
+include hconv hcont h1 hsl hsc in
+/-- 0.1 If `h` is also differentiable on `(0, ∞)`, `(h*)'` is strictly increasing where positive
+and inverse there to `h'`. -/
+theorem penaltyConjDeriv_inverse (hdiff : ∀ t, 0 < t → DifferentiableAt ℝ h t) :
+    StrictMonoOn (penaltyConjDeriv h) {s | 0 < penaltyConjDeriv h s} ∧
+      ∀ s, 0 < penaltyConjDeriv h s → deriv h (penaltyConjDeriv h s) = s := by
+  sorry
+
+include hconv hcont h1 in
+/-- 0.1 For a penalty function the difference quotients `(h t - h 0)/t` are nondecreasing in
+`t > 0`. -/
+theorem monotoneOn_slope_zero : MonotoneOn (fun t ↦ (h t - h 0) / t) (Ioi 0) := by
+  sorry
+
+include hconv hcont h1 in
+/-- 0.1 For a penalty function `h'(0) = penaltyDerivZero h` is the limit in `EReal` of the
+difference quotients `(h t - h 0)/t` as `t ↓ 0`. -/
+theorem tendsto_slope_zero_penaltyDerivZero :
+    Tendsto (fun t ↦ (((h t - h 0) / t : ℝ) : EReal)) (𝓝[>] 0) (𝓝 (penaltyDerivZero h)) := by
+  sorry
+
+include hconv hcont h1 in
+/-- 0.1 For a penalty function with `h'(0) ≠ ⊥`, `h'(0)` is the coercion of the right derivative
+`derivWithin h (Set.Ioi 0) 0`. -/
+theorem penaltyDerivZero_eq_derivWithin (hne : penaltyDerivZero h ≠ ⊥) :
+    penaltyDerivZero h = ((derivWithin h (Ioi 0) 0 : ℝ) : EReal) := by
+  sorry
+
+include hconv hcont h1 hsl hsc in
+/-- 0.1 For `h` also differentiable on `(0, ∞)`, `(h*)'` inverts `h'` there:
+`(h*)'(h'(t)) = t` for `t > 0`, the composition not stated in `penaltyConjDeriv_inverse`. -/
+theorem penaltyConjDeriv_deriv (hdiff : ∀ t, 0 < t → DifferentiableAt ℝ h t) {t : ℝ}
+    (ht : 0 < t) : penaltyConjDeriv h (deriv h t) = t := by
+  sorry
+
+include hconv hcont h1 in
+/-- 0.1 For a penalty function with `h'(0) ≠ ⊥`, `h` has right derivative `h'(0)` at `0`, so
+`penaltyDerivZero_eq_derivWithin` does not hold through the junk value of `derivWithin`. -/
+theorem hasDerivWithinAt_penaltyDerivZero (hne : penaltyDerivZero h ≠ ⊥) :
+    HasDerivWithinAt h (penaltyDerivZero h).toReal (Ioi 0) 0 := by
+  sorry
+
+/-- 0.1 The conjugate of `klFun` is `exp s - 1`, with `(h*)'(s) = exp s`. -/
+theorem penaltyConj_klFun (s : ℝ) :
+    penaltyConj klFun s = Real.exp s - 1 ∧ penaltyConjDeriv klFun s = Real.exp s := by
+  sorry
+
+/-- 0.1 The right derivative of `klFun` at `0` is `-∞`: the difference quotients tend to `-∞`. -/
+theorem penaltyDerivZero_klFun : penaltyDerivZero klFun = ⊥ := by
+  sorry
+
+/-- 0.1 The conjugate of `quadPenalty`: `s + s²/2` for `s ≥ -1` and `-1/2` for `s ≤ -1`;
+`(h*)'(s) = max (1 + s) 0`. -/
+theorem penaltyConj_quadPenalty (s : ℝ) :
+    penaltyConj quadPenalty s = (if -1 ≤ s then s + s ^ 2 / 2 else -1 / 2) ∧
+      penaltyConjDeriv quadPenalty s = max (1 + s) 0 := by
+  sorry
+
+/-- 0.1 `h'(0) = -1` for `quadPenalty`. -/
+theorem penaltyDerivZero_quadPenalty : penaltyDerivZero quadPenalty = -1 := by
+  sorry
+
+/-- 0.1 The conjugate of `powPenalty p`, `1 < p`, with `q = p/(p - 1)`:
+`((max (1 + (p - 1) s) 0)^q - 1)/p`, `(h*)'(s) = (max (1 + (p - 1) s) 0)^(q - 1)`. -/
+theorem penaltyConj_powPenalty {p : ℝ} (hp : 1 < p) (s : ℝ) :
+    penaltyConj (powPenalty p) s =
+        ((max (1 + (p - 1) * s) 0) ^ (p / (p - 1)) - 1) / p ∧
+      penaltyConjDeriv (powPenalty p) s = (max (1 + (p - 1) * s) 0) ^ (p / (p - 1) - 1) := by
+  sorry
+
+/-- 0.1 `h'(0) = -1/(p - 1)` for `powPenalty p`. -/
+theorem penaltyDerivZero_powPenalty {p : ℝ} (hp : 1 < p) :
+    penaltyDerivZero (powPenalty p) = (((-1 / (p - 1) : ℝ)) : EReal) := by
+  sorry
+
+/-- 0.1 `klFun` is a strictly convex superlinear penalty function (superlinearity is the only
+condition not already in Mathlib). Its nonnegativity on `[0, ∞)`, an extra property and not part
+of being a penalty function, is Mathlib's `InformationTheory.klFun_nonneg`. -/
+theorem klFun_superlinear : Tendsto (fun t ↦ klFun t / t) atTop atTop := by
+  sorry
+
+/-- 0.1 `quadPenalty` is a strictly convex superlinear penalty function. The fourth conjunct,
+nonnegativity on `[0, ∞)`, is an extra property and not part of being a penalty function; it
+makes `0` a subgradient at `1`. -/
+theorem quadPenalty_isPenalty :
+    ConvexOn ℝ (Ici 0) quadPenalty ∧ ContinuousOn quadPenalty (Ici 0) ∧ quadPenalty 1 = 0 ∧
+      (∀ t, 0 ≤ t → 0 ≤ quadPenalty t) ∧ Tendsto (fun t ↦ quadPenalty t / t) atTop atTop ∧
+      StrictConvexOn ℝ (Ici 0) quadPenalty := by
+  sorry
+
+/-- 0.1 `powPenalty p` is a strictly convex superlinear penalty function for `1 < p`, and
+`powPenalty 2 = quadPenalty` on `[0, ∞)`. The fourth conjunct, nonnegativity on `[0, ∞)`, is an
+extra property and not part of being a penalty function. -/
+theorem powPenalty_isPenalty {p : ℝ} (hp : 1 < p) :
+    ConvexOn ℝ (Ici 0) (powPenalty p) ∧ ContinuousOn (powPenalty p) (Ici 0) ∧
+      powPenalty p 1 = 0 ∧ (∀ t, 0 ≤ t → 0 ≤ powPenalty p t) ∧
+      Tendsto (fun t ↦ powPenalty p t / t) atTop atTop ∧
+      StrictConvexOn ℝ (Ici 0) (powPenalty p) ∧
+      EqOn (powPenalty 2) quadPenalty (Ici 0) := by
+  sorry
+
+/-- 0.1 Check: `t log t` is a strictly convex superlinear penalty function, differentiable on
+`(0, ∞)` and negative on `(0, 1)`; its conjugate is `exp (s - 1)`, with derivative `exp (s - 1)`;
+and its only subgradient at `1` is `1`. -/
+theorem mul_log_isPenalty :
+    ConvexOn ℝ (Ici 0) (fun t ↦ t * Real.log t) ∧
+      ContinuousOn (fun t ↦ t * Real.log t) (Ici 0) ∧ (fun t ↦ t * Real.log t) 1 = 0 ∧
+      Tendsto (fun t ↦ t * Real.log t / t) atTop atTop ∧
+      StrictConvexOn ℝ (Ici 0) (fun t ↦ t * Real.log t) ∧
+      (∀ t, 0 < t → DifferentiableAt ℝ (fun t ↦ t * Real.log t) t) ∧
+      (∀ t ∈ Ioo (0 : ℝ) 1, t * Real.log t < 0) ∧
+      (∀ s, penaltyConj (fun t ↦ t * Real.log t) s = Real.exp (s - 1) ∧
+        penaltyConjDeriv (fun t ↦ t * Real.log t) s = Real.exp (s - 1)) ∧
+      ∀ a : ℝ, (∀ t, 0 ≤ t → a * (t - 1) ≤ t * Real.log t) ↔ a = 1 := by
+  sorry
+
+/-- 0.1 Check: for `1 < p`, `(t^p - 1)/(p - 1)` (real power) is a strictly convex superlinear
+penalty function, differentiable on `(0, ∞)` and negative on `[0, 1)`; its conjugate is
+`((p - 1) s₊/p)^(p/(p - 1)) + 1/(p - 1)`, with derivative `((p - 1) s₊/p)^(1/(p - 1))`; and its
+only subgradient at `1` is `p/(p - 1)`. -/
+theorem rpow_sub_one_div_isPenalty {p : ℝ} (hp : 1 < p) :
+    ConvexOn ℝ (Ici 0) (fun t ↦ (t ^ p - 1) / (p - 1)) ∧
+      ContinuousOn (fun t ↦ (t ^ p - 1) / (p - 1)) (Ici 0) ∧
+      (fun t ↦ (t ^ p - 1) / (p - 1)) 1 = 0 ∧
+      Tendsto (fun t ↦ (t ^ p - 1) / (p - 1) / t) atTop atTop ∧
+      StrictConvexOn ℝ (Ici 0) (fun t ↦ (t ^ p - 1) / (p - 1)) ∧
+      (∀ t, 0 < t → DifferentiableAt ℝ (fun t ↦ (t ^ p - 1) / (p - 1)) t) ∧
+      (∀ t ∈ Ico (0 : ℝ) 1, (t ^ p - 1) / (p - 1) < 0) ∧
+      (∀ s, penaltyConj (fun t ↦ (t ^ p - 1) / (p - 1)) s =
+          ((p - 1) * max s 0 / p) ^ (p / (p - 1)) + 1 / (p - 1) ∧
+        penaltyConjDeriv (fun t ↦ (t ^ p - 1) / (p - 1)) s =
+          ((p - 1) * max s 0 / p) ^ (1 / (p - 1))) ∧
+      ∀ a : ℝ, (∀ t, 0 ≤ t → a * (t - 1) ≤ (t ^ p - 1) / (p - 1)) ↔ a = p / (p - 1) := by
+  sorry
+
+/-! ### 0.2 The penalty functional -/
+
+/-- 0.2 Bridge: `densityPenalty klFun π P = klDiv π P` for probability measures `π`, `P`. -/
+theorem densityPenalty_klFun (π P : Measure Ω) [IsProbabilityMeasure π] [IsProbabilityMeasure P] :
+    densityPenalty klFun π P = klDiv π P := by
+  sorry
+
+include hconv hcont h1 in
+/-- 0.2 Jensen's inequality in the form the definition needs: for probability measures `π ≪ P`
+and a penalty function `h`, the integral of the negative part of `h (dπ/dP)` is finite and at
+most that of its positive part, so the truncated subtraction in `densityPenalty` is exact. -/
+theorem lintegral_ofReal_neg_le {π P : Measure Ω} [IsProbabilityMeasure π]
+    [IsProbabilityMeasure P] (hπ : π ≪ P) :
+    ∫⁻ z, ENNReal.ofReal (-h (π.rnDeriv P z).toReal) ∂P ≠ ∞ ∧
+      ∫⁻ z, ENNReal.ofReal (-h (π.rnDeriv P z).toReal) ∂P ≤
+        ∫⁻ z, ENNReal.ofReal (h (π.rnDeriv P z).toReal) ∂P := by
+  sorry
+
+include hconv hcont h1 in
+/-- 0.2 The value: for probability measures and a penalty function, the penalty is finite exactly
+when `π ≪ P` and `h (dπ/dP)` is `P`-integrable, and then it is `ofReal ∫ h (dπ/dP) dP`, with a
+nonnegative integral. -/
+theorem densityPenalty_ne_top_iff {π P : Measure Ω} [IsProbabilityMeasure π]
+    [IsProbabilityMeasure P] :
+    (densityPenalty h π P ≠ ∞ ↔ π ≪ P ∧ Integrable (fun z ↦ h (π.rnDeriv P z).toReal) P) ∧
+      (π ≪ P → Integrable (fun z ↦ h (π.rnDeriv P z).toReal) P →
+        0 ≤ ∫ z, h (π.rnDeriv P z).toReal ∂P ∧
+          densityPenalty h π P = ENNReal.ofReal (∫ z, h (π.rnDeriv P z).toReal ∂P)) := by
+  sorry
+
+/-- 0.2 `densityPenalty h P P = 0`. -/
+theorem densityPenalty_self (P : Measure Ω) [IsProbabilityMeasure P] (h1 : h 1 = 0) :
+    densityPenalty h P P = 0 := by
+  sorry
+
+/-- 0.2 The penalty is `∞` when `π` is not absolutely continuous with respect to `P` (true for all
+measures; stated for probability measures, as the README's §0.2 is). -/
+theorem densityPenalty_of_not_absolutelyContinuous {π P : Measure Ω} [IsProbabilityMeasure π]
+    [IsProbabilityMeasure P] (hπ : ¬ π ≪ P) :
+    densityPenalty h π P = ∞ := by
+  sorry
+
+/-- 0.2 Monotonicity in `h` on `[0, ∞)`. The README states it among penalty functions; it holds
+for all `h`, `h'`, since the positive part increases and the negative part decreases. -/
+theorem densityPenalty_mono_h {π P : Measure Ω} [IsProbabilityMeasure π] [IsProbabilityMeasure P]
+    (hle : ∀ t, 0 ≤ t → h t ≤ h' t) : densityPenalty h π P ≤ densityPenalty h' π P := by
+  sorry
+
+include hconv hcont h1 in
+/-- 0.2 Additivity in `h`, among penalty functions `h`, `h'` (false without the hypotheses, or for
+measures that are not probability measures). -/
+theorem densityPenalty_add_h {π P : Measure Ω} [IsProbabilityMeasure π] [IsProbabilityMeasure P]
+    (hconv' : ConvexOn ℝ (Ici 0) h') (hcont' : ContinuousOn h' (Ici 0)) (h1' : h' 1 = 0) :
+    densityPenalty (fun t ↦ h t + h' t) π P = densityPenalty h π P + densityPenalty h' π P := by
+  sorry
+
+/-- 0.2 Homogeneity under multiplication of `h` by a positive constant. It holds for every `h`.
+At `r = 0` it is false when `π` is not absolutely continuous with respect to `P` (`∞` on the left,
+`0 * ∞ = 0` on the right), so `0 < r` is assumed. -/
+theorem densityPenalty_const_mul_h {π P : Measure Ω} [IsProbabilityMeasure π]
+    [IsProbabilityMeasure P] {r : ℝ≥0} (hr : 0 < r) :
+    densityPenalty (fun t ↦ r * h t) π P = r * densityPenalty h π P := by
+  sorry
+
+include hconv hcont h1 hsc in
+/-- 0.2 For strictly convex `h`: `densityPenalty h π P = 0 ↔ π = P`. `hconv` follows from
+`hsc`. -/
+theorem densityPenalty_eq_zero_iff {π P : Measure Ω} [IsProbabilityMeasure π]
+    [IsProbabilityMeasure P] : densityPenalty h π P = 0 ↔ π = P := by
+  sorry
+
+include hconv hcont h1 hsl hsc in
+/-- 0.2 For strictly convex `h`, `π ↦ densityPenalty h π P` is strictly convex on the convex
+set of probability measures at which it is finite (convexity with `ℝ≥0` scalars, the scalars of
+`Measure Ω`; the set is convex because `a + b = 1`). `hconv` follows from `hsc`, and `hsl` is
+not needed. -/
+theorem strictConvexOn_densityPenalty (P : Measure Ω) [IsProbabilityMeasure P] :
+    StrictConvexOn ℝ≥0 {π : Measure Ω | IsProbabilityMeasure π ∧ densityPenalty h π P ≠ ∞}
+      (fun π ↦ densityPenalty h π P) := by
+  sorry
+
+include hconv hcont h1 hsl in
+/-- 0.2 Uniform integrability (de la Vallée-Poussin): for superlinear `h`, a probability measure
+`P` and `K < ∞`, the densities of the probability measures with `densityPenalty h π P ≤ K` are
+uniformly integrable. The README's explicit bound with `K + h*(0)` is not stated. -/
+theorem unifIntegrable_rnDeriv_of_densityPenalty_le (P : Measure Ω) [IsProbabilityMeasure P]
+    {K : ℝ≥0∞} (hK : K ≠ ∞) :
+    UnifIntegrable
+      (fun π : {π : Measure Ω // IsProbabilityMeasure π ∧ π ≪ P ∧ densityPenalty h π P ≤ K} ↦
+        fun z ↦ (π.1.rnDeriv P z).toReal) 1 P := by
+  sorry
+
+/-! ### 0.3 The variational formula, lower semicontinuity and images -/
+
+include hconv hcont h1 hsl in
+/-- 0.3 The variational formula: for probability measures `π`, `P` and superlinear `h`, in
+`ℝ≥0∞`, `densityPenalty h π P = ⨆ g, ENNReal.ofReal (∫ g dπ - ∫ h*(g) dP)`, over bounded
+measurable `g` (the form of Tau Ceti's
+`klDiv_eq_iSup_boundedContinuousFunction_integral_sub_integral_exp_sub_one`). -/
+theorem densityPenalty_eq_iSup (π P : Measure Ω) [IsProbabilityMeasure π]
+    [IsProbabilityMeasure P] :
+    densityPenalty h π P =
+      ⨆ g : {g : Ω → ℝ // IsBoundedMeasurable g},
+        ENNReal.ofReal (∫ z, g.1 z ∂π - ∫ z, penaltyConj h (g.1 z) ∂P) := by
+  sorry
+
+include hconv hcont h1 hsl in
+/-- 0.3 On a Polish space with its Borel σ-algebra the supremum may be taken over
+bounded continuous functions. -/
+theorem densityPenalty_eq_iSup_boundedContinuous {Ω : Type*} [TopologicalSpace Ω]
+    [PolishSpace Ω] [MeasurableSpace Ω] [BorelSpace Ω]
+    (π P : Measure Ω) [IsProbabilityMeasure π] [IsProbabilityMeasure P] :
+    densityPenalty h π P =
+      ⨆ g : BoundedContinuousFunction Ω ℝ,
+        ENNReal.ofReal (∫ z, g z ∂π - ∫ z, penaltyConj h (g z) ∂P) := by
+  sorry
+
+include hconv hcont h1 hsl in
+/-- 0.3 Joint convexity of `(π, P) ↦ densityPenalty h π P` on pairs of probability measures
+(convexity with `ℝ≥0` scalars on `Measure Ω × Measure Ω`; the set of pairs of probability
+measures is convex because `a + b = 1`). -/
+theorem convexOn_densityPenalty :
+    ConvexOn ℝ≥0
+      {p : Measure Ω × Measure Ω | IsProbabilityMeasure p.1 ∧ IsProbabilityMeasure p.2}
+      (fun p ↦ densityPenalty h p.1 p.2) := by
+  sorry
+
+include hconv hcont h1 hsl in
+/-- 0.3 Joint lower semicontinuity for the weak topology on pairs of probability measures of a
+Polish space with its Borel σ-algebra. -/
+theorem lowerSemicontinuous_densityPenalty {Ω : Type*} [TopologicalSpace Ω]
+    [PolishSpace Ω] [MeasurableSpace Ω] [BorelSpace Ω] :
+    LowerSemicontinuous fun p : ProbabilityMeasure Ω × ProbabilityMeasure Ω ↦
+      densityPenalty h (p.1 : Measure Ω) (p.2 : Measure Ω) := by
+  sorry
+
+include hconv hcont h1 hsl in
+/-- 0.3 Behaviour under images: `densityPenalty h (π.map T) (P.map T) ≤ densityPenalty h π P`
+for probability measures `π`, `P`. -/
+theorem densityPenalty_map_le {T : Ω → Z} (hT : Measurable T) (π P : Measure Ω)
+    [IsProbabilityMeasure π] [IsProbabilityMeasure P] :
+    densityPenalty h (π.map T) (P.map T) ≤ densityPenalty h π P := by
+  sorry
+
+include hconv hcont h1 hsl in
+/-- 0.3 Equality for images when `π ≪ P` with `dπ/dP = ρ ∘ T` `P`-almost everywhere for a
+measurable `ρ`, in which case `π.map T = (P.map T).withDensity ρ`. -/
+theorem densityPenalty_map_eq {T : Ω → Z} (hT : Measurable T) (π P : Measure Ω)
+    [IsProbabilityMeasure π] [IsProbabilityMeasure P] (hπ : π ≪ P) {ρ : Z → ℝ≥0∞}
+    (hρ : Measurable ρ) (hd : π.rnDeriv P =ᵐ[P] ρ ∘ T) :
+    π.map T = (P.map T).withDensity ρ ∧
+      densityPenalty h (π.map T) (P.map T) = densityPenalty h π P := by
+  sorry
+
+end Layer0
+
+/-! ## Layer 1: the regularized problem -/
+
+section Layer1
+
+variable {X Y Ω : Type*} [MeasurableSpace X] [MeasurableSpace Y] [MeasurableSpace Ω]
+variable {h : ℝ → ℝ}
+variable (hconv : ConvexOn ℝ (Ici 0) h) (hcont : ContinuousOn h (Ici 0)) (h1 : h 1 = 0)
+  (hsl : Tendsto (fun t ↦ h t / t) atTop atTop)
+  (hsc : StrictConvexOn ℝ (Ici 0) h)
+
+/-- 1.1 The cost of a coupling is at least `∫ lb.fst dμ + ∫ lb.snd dν`. -/
+theorem integral_lowerBound_le_planCostBddBelow {c : X × Y → EReal} {μ : Measure X}
+    {ν : Measure Y} (lb : IntegrableSplitLowerBound c μ ν) {π : Measure (X × Y)}
+    (hπ : IsCoupling π μ ν) :
+    ((∫ x, lb.fst x ∂μ + ∫ y, lb.snd y ∂ν : ℝ) : EReal) ≤ planCostBddBelow π hπ lb := by
+  sorry
+
+/-- 1.1 For real `0 ≤ t ≤ 1` the mixture `πₜ = ofReal t • π₁ + ofReal (1 - t) • π₂` of two
+couplings is a coupling. -/
+theorem isCoupling_mixture {μ : Measure X} {ν : Measure Y} {π₁ π₂ : Measure (X × Y)}
+    (hπ₁ : IsCoupling π₁ μ ν) (hπ₂ : IsCoupling π₂ μ ν) {t : ℝ} (ht₀ : 0 ≤ t) (ht₁ : t ≤ 1) :
+    IsCoupling (ENNReal.ofReal t • π₁ + ENNReal.ofReal (1 - t) • π₂) μ ν := by
+  sorry
+
+/-- 1.1 The affine identity: for real `0 ≤ t ≤ 1` the cost of the mixture
+`πₜ = ofReal t • π₁ + ofReal (1 - t) • π₂` is `t` times that of `π₁` plus `1 - t` times that of
+`π₂`; the coupling proof of `πₜ` is a hypothesis, `hmix`; `isCoupling_mixture` provides it. -/
+theorem planCostBddBelow_affine {c : X × Y → EReal} {μ : Measure X} {ν : Measure Y}
+    (lb : IntegrableSplitLowerBound c μ ν) {π₁ π₂ : Measure (X × Y)}
+    (hπ₁ : IsCoupling π₁ μ ν) (hπ₂ : IsCoupling π₂ μ ν) {t : ℝ} (ht₀ : 0 ≤ t) (ht₁ : t ≤ 1)
+    (hmix : IsCoupling (ENNReal.ofReal t • π₁ + ENNReal.ofReal (1 - t) • π₂) μ ν) :
+    planCostBddBelow (ENNReal.ofReal t • π₁ + ENNReal.ofReal (1 - t) • π₂) hmix lb =
+      (t : EReal) * planCostBddBelow π₁ hπ₁ lb +
+        ((1 - t : ℝ) : EReal) * planCostBddBelow π₂ hπ₂ lb := by
+  sorry
+
+/-- 1.1 The value does not depend on the lower bound. -/
+theorem regularizedTransportCost_congr_lowerBound {c : X × Y → EReal} (ε : ℝ≥0)
+    {μ : Measure X} {ν : Measure Y} (P : Measure (X × Y))
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] [IsProbabilityMeasure P]
+    (lb lb' : IntegrableSplitLowerBound c μ ν) :
+    regularizedTransportCost h ε c μ ν P lb = regularizedTransportCost h ε c μ ν P lb' := by
+  sorry
+
+/-- 1.1 The predicate `IsRegularizedOptimal` does not depend on the lower bound. -/
+theorem isRegularizedOptimal_congr_lowerBound {c : X × Y → EReal} (ε : ℝ≥0)
+    {π : Measure (X × Y)} {μ : Measure X} {ν : Measure Y} {P : Measure (X × Y)}
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] [IsProbabilityMeasure P]
+    (lb lb' : IntegrableSplitLowerBound c μ ν) :
+    IsRegularizedOptimal h ε c π μ ν P lb ↔ IsRegularizedOptimal h ε c π μ ν P lb' := by
+  sorry
+
+/-- 1.1 Bridge to the transport cost: the value at `ε = 0` is
+`transportCostBddBelow c μ ν lb`. -/
+theorem regularizedTransportCost_zero {c : X × Y → EReal} {μ : Measure X} {ν : Measure Y}
+    (P : Measure (X × Y))
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] [IsProbabilityMeasure P]
+    (lb : IntegrableSplitLowerBound c μ ν) :
+    regularizedTransportCost h 0 c μ ν P lb = transportCostBddBelow c μ ν lb := by
+  sorry
+
+/-- 1.1 For a cost `c : X × Y → ℝ≥0∞` the value at `ε = 0` is the coercion of
+`TauCeti.transportCost c μ ν`. -/
+theorem regularizedTransportCost_zero_coe (c : X × Y → ℝ≥0∞) {μ : Measure X} {ν : Measure Y}
+    (P : Measure (X × Y))
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] [IsProbabilityMeasure P]
+    (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν) :
+    regularizedTransportCost h 0 (fun z ↦ (c z : EReal)) μ ν P lb =
+      ((transportCost c μ ν : ℝ≥0∞) : EReal) := by
+  sorry
+
+/-- 1.1 Every coupling bounds the value from above. -/
+theorem regularizedTransportCost_le {c : X × Y → EReal} (ε : ℝ≥0) {μ : Measure X}
+    {ν : Measure Y} (P : Measure (X × Y))
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] [IsProbabilityMeasure P]
+    (lb : IntegrableSplitLowerBound c μ ν)
+    {π : Measure (X × Y)} (hπ : IsCoupling π μ ν) :
+    regularizedTransportCost h ε c μ ν P lb ≤
+      planCostBddBelow π hπ lb + (ε : EReal) * ((densityPenalty h π P : ℝ≥0∞) : EReal) := by
+  sorry
+
+/-- 1.1 The value at `ε = 0` is a lower bound: `C₀ ≤ C_ε`. -/
+theorem transportCostBddBelow_le_regularizedTransportCost {c : X × Y → EReal} (ε : ℝ≥0)
+    {μ : Measure X} {ν : Measure Y} (P : Measure (X × Y))
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] [IsProbabilityMeasure P]
+    (lb : IntegrableSplitLowerBound c μ ν) :
+    transportCostBddBelow c μ ν lb ≤ regularizedTransportCost h ε c μ ν P lb := by
+  sorry
+
+/-- 1.1 The value is at least `∫ lb.fst dμ + ∫ lb.snd dν`. -/
+theorem integral_lowerBound_le_regularizedTransportCost {c : X × Y → EReal} (ε : ℝ≥0)
+    {μ : Measure X} {ν : Measure Y} (P : Measure (X × Y))
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] [IsProbabilityMeasure P]
+    (lb : IntegrableSplitLowerBound c μ ν) :
+    ((∫ x, lb.fst x ∂μ + ∫ y, lb.snd y ∂ν : ℝ) : EReal) ≤
+      regularizedTransportCost h ε c μ ν P lb := by
+  sorry
+
+/-- 1.1 For a cost `c : X × Y → ℝ≥0∞`, coerced to `EReal`, the value is the coercion of
+`⨅ π, ⨅ (_ : IsCoupling π μ ν), ∫⁻ c dπ + ε * densityPenalty h π P`. -/
+theorem regularizedTransportCost_coe (c : X × Y → ℝ≥0∞) (ε : ℝ≥0) {μ : Measure X}
+    {ν : Measure Y} (P : Measure (X × Y))
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] [IsProbabilityMeasure P]
+    (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν) :
+    regularizedTransportCost h ε (fun z ↦ (c z : EReal)) μ ν P lb =
+      ((⨅ (π : Measure (X × Y)) (_ : IsCoupling π μ ν),
+        (∫⁻ z, c z ∂π + ε * densityPenalty h π P) : ℝ≥0∞) : EReal) := by
+  sorry
+
+/-- 1.1 Bridge to entropic transport: for probability measures `μ`, `ν` and a cost with values in
+`ℝ≥0∞`, the value for `klFun` and `P = μ.prod ν` is the coercion of
+`entropicTransportCost c ε μ ν`. -/
+theorem regularizedTransportCost_klFun (c : X × Y → ℝ≥0∞) (ε : ℝ≥0) (μ : Measure X)
+    (ν : Measure Y) [IsProbabilityMeasure μ] [IsProbabilityMeasure ν]
+    (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν) :
+    regularizedTransportCost klFun ε (fun z ↦ (c z : EReal)) μ ν (μ.prod ν) lb =
+      ((entropicTransportCost c ε μ ν : ℝ≥0∞) : EReal) := by
+  sorry
+
+/-- 1.1 For `ε > 0`, the value is less than `⊤` exactly when some coupling has finite cost and
+finite penalty. -/
+theorem regularizedTransportCost_lt_top_iff {c : X × Y → EReal} {ε : ℝ≥0} (hε : 0 < ε)
+    {μ : Measure X} {ν : Measure Y} (P : Measure (X × Y))
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] [IsProbabilityMeasure P]
+    (lb : IntegrableSplitLowerBound c μ ν) :
+    regularizedTransportCost h ε c μ ν P lb < ⊤ ↔
+      ∃ (π : Measure (X × Y)) (hπ : IsCoupling π μ ν),
+        planCostBddBelow π hπ lb < ⊤ ∧ densityPenalty h π P ≠ ∞ := by
+  sorry
+
+/-- 1.1 For a cost with values in `ℝ≥0∞` and `ε = 0`, `IsRegularizedOptimal` is
+`TauCeti.IsOptimalCoupling`. -/
+theorem isRegularizedOptimal_zero_iff (c : X × Y → ℝ≥0∞) {π : Measure (X × Y)} {μ : Measure X}
+    {ν : Measure Y} (P : Measure (X × Y))
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] [IsProbabilityMeasure P]
+    (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν) :
+    IsRegularizedOptimal h 0 (fun z ↦ (c z : EReal)) π μ ν P lb ↔ IsOptimalCoupling c π μ ν := by
+  sorry
+
+/-- 1.1 An optimal coupling has objective at most that of every coupling, and a coupling with
+this property is optimal. -/
+theorem isRegularizedOptimal_iff_le {c : X × Y → EReal} {ε : ℝ≥0} {π : Measure (X × Y)}
+    {μ : Measure X} {ν : Measure Y} {P : Measure (X × Y)}
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] [IsProbabilityMeasure P]
+    (lb : IntegrableSplitLowerBound c μ ν) :
+    IsRegularizedOptimal h ε c π μ ν P lb ↔
+      ∃ hπ : IsCoupling π μ ν, ∀ (σ : Measure (X × Y)) (hσ : IsCoupling σ μ ν),
+        planCostBddBelow π hπ lb + (ε : EReal) * ((densityPenalty h π P : ℝ≥0∞) : EReal) ≤
+          planCostBddBelow σ hσ lb +
+            (ε : EReal) * ((densityPenalty h σ P : ℝ≥0∞) : EReal) := by
+  sorry
+
+/-- 1.1 For `ε > 0` and value less than `⊤`, an optimal coupling has finite cost and finite
+penalty, and is absolutely continuous with respect to `P`. -/
+theorem IsRegularizedOptimal.finite {c : X × Y → EReal} {ε : ℝ≥0} (hε : 0 < ε)
+    {π : Measure (X × Y)} {μ : Measure X} {ν : Measure Y} {P : Measure (X × Y)}
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] [IsProbabilityMeasure P]
+    (lb : IntegrableSplitLowerBound c μ ν) (hopt : IsRegularizedOptimal h ε c π μ ν P lb)
+    (hlt : regularizedTransportCost h ε c μ ν P lb < ⊤) :
+    planCostBddBelow π hopt.toIsCoupling lb < ⊤ ∧ densityPenalty h π P ≠ ∞ ∧ π ≪ P := by
+  sorry
+
+include h1 in
+/-- 1.1 The case `c ≡ 0`: for probability `μ`, `ν` and `P = μ.prod ν` the value is `0` and the
+product coupling is optimal. -/
+theorem regularizedTransportCost_zero_cost (ε : ℝ≥0) (μ : Measure X) (ν : Measure Y)
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν]
+    (lb : IntegrableSplitLowerBound (fun _ : X × Y ↦ (0 : EReal)) μ ν) :
+    regularizedTransportCost h ε (fun _ ↦ 0) μ ν (μ.prod ν) lb = 0 ∧
+      IsRegularizedOptimal h ε (fun _ ↦ 0) (μ.prod ν) μ ν (μ.prod ν) lb := by
+  sorry
+
+include hconv hcont h1 hsl hsc in
+/-- 1.2 Uniqueness: for strictly convex superlinear `h`, probability measures `P`, `μ`,
+`ν`, `ε > 0` and value less than `⊤`, at most one coupling is optimal. `hconv` follows from
+`hsc`, and `hsl` is not needed. -/
+theorem IsRegularizedOptimal.unique {c : X × Y → EReal} {ε : ℝ≥0} (hε : 0 < ε)
+    {μ : Measure X} {ν : Measure Y} {P : Measure (X × Y)} [IsProbabilityMeasure P]
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] (lb : IntegrableSplitLowerBound c μ ν)
+    (hlt : regularizedTransportCost h ε c μ ν P lb < ⊤) {π₁ π₂ : Measure (X × Y)}
+    (h₁ : IsRegularizedOptimal h ε c π₁ μ ν P lb) (h₂ : IsRegularizedOptimal h ε c π₂ μ ν P lb) :
+    π₁ = π₂ := by
+  sorry
+
+section Polish
+
+variable [TopologicalSpace X] [PolishSpace X] [BorelSpace X]
+  [TopologicalSpace Y] [PolishSpace Y] [BorelSpace Y]
+
+/-- 1.3 The cost `π ↦ planCostBddBelow π hπ lb` is lower semicontinuous on `Coupling μ ν` for a
+lower semicontinuous cost, without upper semicontinuity of the split terms. -/
+theorem lowerSemicontinuous_planCostBddBelow_of_lowerSemicontinuous
+    {c : X × Y → EReal} {μ : ProbabilityMeasure X} {ν : ProbabilityMeasure Y}
+    (lb : IntegrableSplitLowerBound c (μ : Measure X) (ν : Measure Y))
+    (hc : LowerSemicontinuous c) :
+    LowerSemicontinuous fun π : Coupling μ ν ↦
+      planCostBddBelow (π.1 : Measure (X × Y)) π.2 lb := by
+  sorry
+
+include hconv hcont h1 hsl in
+/-- 1.3 Existence on Polish spaces: for a lower semicontinuous cost with lower bound `lb`, a
+probability reference `P` and a superlinear penalty function, an optimal coupling exists (the
+value is possibly `⊤`). -/
+theorem exists_isRegularizedOptimal {c : X × Y → EReal} (ε : ℝ≥0)
+    {μ : ProbabilityMeasure X} {ν : ProbabilityMeasure Y} (P : Measure (X × Y))
+    [IsProbabilityMeasure P] (lb : IntegrableSplitLowerBound c (μ : Measure X) (ν : Measure Y))
+    (hc : LowerSemicontinuous c) :
+    ∃ π : Measure (X × Y), IsRegularizedOptimal h ε c π μ ν P lb := by
+  sorry
+
+end Polish
+
+end Layer1
+
+/-! ## Layer 2: duality and potentials -/
+
+section Layer2
+
+variable {X Y : Type*} [MeasurableSpace X] [MeasurableSpace Y]
+variable {h : ℝ → ℝ}
+variable (hconv : ConvexOn ℝ (Ici 0) h) (hcont : ContinuousOn h (Ici 0)) (h1 : h 1 = 0)
+  (hsl : Tendsto (fun t ↦ h t / t) atTop atTop)
+  (hsc : StrictConvexOn ℝ (Ici 0) h) (hdiff : ∀ t, 0 < t → DifferentiableAt ℝ h t)
+
+/-- 2.1 Bridge to the entropic dual value: for a nonnegative real cost,
+`regularizedDualValue klFun ε c μ ν φ ψ = entropicDualValue (ENNReal.ofReal ∘ c) ε μ ν φ ψ`. -/
+theorem regularizedDualValue_klFun (c : X × Y → ℝ) (hc : ∀ z, 0 ≤ c z) (ε : ℝ≥0)
+    (μ : Measure X) (ν : Measure Y)
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] (φ : X → ℝ) (ψ : Y → ℝ) :
+    regularizedDualValue klFun ε c μ ν φ ψ =
+      entropicDualValue (ENNReal.ofReal ∘ c) ε μ ν φ ψ := by
+  sorry
+
+/-- 2.1 Gauge invariance of the dual value. -/
+theorem regularizedDualValue_gauge (c : X × Y → ℝ) (ε : ℝ≥0) (μ : Measure X) (ν : Measure Y)
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] (φ : X → ℝ) (ψ : Y → ℝ) (a : ℝ)
+    (hφ : Integrable φ μ) (hψ : Integrable ψ ν) :
+    regularizedDualValue h ε c μ ν (fun x ↦ φ x + a) (fun y ↦ ψ y - a) =
+      regularizedDualValue h ε c μ ν φ ψ := by
+  sorry
+
+/-- 2.1 The dual value depends only on the almost-everywhere classes of the potentials. -/
+theorem regularizedDualValue_congr_ae (c : X × Y → ℝ) (ε : ℝ≥0) (μ : Measure X) (ν : Measure Y)
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν]
+    {φ φ' : X → ℝ} {ψ ψ' : Y → ℝ} (hφ : φ =ᵐ[μ] φ') (hψ : ψ =ᵐ[ν] ψ') :
+    regularizedDualValue h ε c μ ν φ ψ = regularizedDualValue h ε c μ ν φ' ψ' := by
+  sorry
+
+include hconv hcont h1 hsl in
+/-- 2.1 Weak duality in `EReal`: for bounded measurable potentials and cost, probability
+marginals and `ε > 0`, the dual value is at most the objective of every coupling. -/
+theorem regularizedDualValue_le_objective {c : X × Y → ℝ} (hc : IsBoundedMeasurable c)
+    {ε : ℝ≥0} (hε : 0 < ε) {μ : Measure X} {ν : Measure Y} [IsProbabilityMeasure μ]
+    [IsProbabilityMeasure ν] {φ : X → ℝ} {ψ : Y → ℝ} (hφ : IsBoundedMeasurable φ)
+    (hψ : IsBoundedMeasurable ψ) (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν)
+    {π : Measure (X × Y)} (hπ : IsCoupling π μ ν) :
+    ((regularizedDualValue h ε c μ ν φ ψ : ℝ) : EReal) ≤
+      planCostBddBelow π hπ lb +
+        (ε : EReal) * ((densityPenalty h π (μ.prod ν) : ℝ≥0∞) : EReal) := by
+  sorry
+
+include hconv hcont h1 hsl hsc in
+/-- 2.1 The equality case of weak duality: for a coupling of finite penalty, equality holds
+exactly when `π = (μ ⊗ ν).withDensity ((h*)' ∘ ((φ ⊕ ψ - c)/ε))` (Di Marino–Gerolin,
+Proposition 3.5). `hconv` follows from `hsc`. It does not say that
+`potentialPlan h ε c μ ν φ ψ` is a coupling; `isMax_regularizedDualValue_tfae` (§2.3) does. -/
+theorem regularizedDualValue_eq_objective_iff {c : X × Y → ℝ} (hc : IsBoundedMeasurable c)
+    {ε : ℝ≥0} (hε : 0 < ε) {μ : Measure X} {ν : Measure Y} [IsProbabilityMeasure μ]
+    [IsProbabilityMeasure ν] {φ : X → ℝ} {ψ : Y → ℝ} (hφ : IsBoundedMeasurable φ)
+    (hψ : IsBoundedMeasurable ψ) (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν)
+    {π : Measure (X × Y)} (hπ : IsCoupling π μ ν) (hfin : densityPenalty h π (μ.prod ν) ≠ ∞) :
+    ((regularizedDualValue h ε c μ ν φ ψ : ℝ) : EReal) =
+        planCostBddBelow π hπ lb +
+            (ε : EReal) * ((densityPenalty h π (μ.prod ν) : ℝ≥0∞) : EReal) ↔
+      π = potentialPlan h ε c μ ν φ ψ := by
+  sorry
+
+include hconv hcont h1 hsl hsc hdiff in
+/-- 2.2 The transform is the root: for regular `h`, bounded measurable `φ` and `y`,
+`∫ (h*)'((φ x + t - c (x, y))/ε) dμ(x) = 1` at `t = regularizedTransform h ε c μ φ y`. -/
+theorem integral_penaltyConjDeriv_regularizedTransform {c : X × Y → ℝ} (hc : IsBoundedMeasurable c)
+    {ε : ℝ≥0} (hε : 0 < ε) {μ : Measure X} [IsProbabilityMeasure μ] {φ : X → ℝ}
+    (hφ : IsBoundedMeasurable φ) (y : Y) :
+    ∫ x, penaltyConjDeriv h ((φ x + regularizedTransform h ε c μ φ y - c (x, y)) / ε) ∂μ = 1 := by
+  sorry
+
+include hconv hcont h1 hsl hsc hdiff in
+/-- 2.2 The transform is measurable and bounded, with oscillation at most `2M` when `|c| ≤ M`
+(Di Marino–Gerolin, Lemma 3.1(i)). -/
+theorem regularizedTransform_measurable_bounded {c : X × Y → ℝ} (hc : IsBoundedMeasurable c)
+    {ε : ℝ≥0} (hε : 0 < ε) {μ : Measure X} [IsProbabilityMeasure μ] {φ : X → ℝ}
+    (hφ : IsBoundedMeasurable φ) {M : ℝ} (hM : ∀ z, |c z| ≤ M) :
+    IsBoundedMeasurable (regularizedTransform h ε c μ φ) ∧
+      ∀ y y', |regularizedTransform h ε c μ φ y - regularizedTransform h ε c μ φ y'| ≤ 2 * M := by
+  sorry
+
+include hconv hcont h1 hsl hsc hdiff in
+/-- 2.2 For fixed `φ` the transform is the unique maximizer of
+`ψ ↦ regularizedDualValue h ε c μ ν φ ψ` (their Lemma 3.2), up to `ν`-null sets. -/
+theorem regularizedTransform_isMaxOn {c : X × Y → ℝ} (hc : IsBoundedMeasurable c)
+    {ε : ℝ≥0} (hε : 0 < ε) {μ : Measure X} {ν : Measure Y} [IsProbabilityMeasure μ]
+    [IsProbabilityMeasure ν] {φ : X → ℝ} (hφ : IsBoundedMeasurable φ) {ψ : Y → ℝ}
+    (hψ : IsBoundedMeasurable ψ) :
+    regularizedDualValue h ε c μ ν φ ψ ≤
+        regularizedDualValue h ε c μ ν φ (regularizedTransform h ε c μ φ) ∧
+      (regularizedDualValue h ε c μ ν φ ψ =
+          regularizedDualValue h ε c μ ν φ (regularizedTransform h ε c μ φ) →
+        ψ =ᵐ[ν] regularizedTransform h ε c μ φ) := by
+  sorry
+
+include hconv hcont h1 hsl hsc hdiff in
+/-- 2.2 The second marginal of the candidate measure of `(φ, transform of φ)` is `ν`. -/
+theorem potentialPlan_snd_regularizedTransform {c : X × Y → ℝ} (hc : IsBoundedMeasurable c)
+    {ε : ℝ≥0} (hε : 0 < ε) {μ : Measure X} {ν : Measure Y} [IsProbabilityMeasure μ]
+    [IsProbabilityMeasure ν] {φ : X → ℝ} (hφ : IsBoundedMeasurable φ) :
+    (potentialPlan h ε c μ ν φ (regularizedTransform h ε c μ φ)).snd = ν := by
+  sorry
+
+include hconv hcont h1 hsl hsc hdiff in
+/-- 2.2 For regular `h`, bounded measurable `φ` and `y`, the function
+`F_y t = ∫ (h*)'((φ x + t - c (x, y))/ε) dμ(x)` is continuous and monotone, strictly increasing
+where it is positive, and tends to `0` at `-∞` and to `∞` at `∞`. -/
+theorem regularizedTransform_root_function {c : X × Y → ℝ} (hc : IsBoundedMeasurable c)
+    {ε : ℝ≥0} (hε : 0 < ε) {μ : Measure X} [IsProbabilityMeasure μ] {φ : X → ℝ}
+    (hφ : IsBoundedMeasurable φ) (y : Y) :
+    Continuous (fun t ↦ ∫ x, penaltyConjDeriv h ((φ x + t - c (x, y)) / ε) ∂μ) ∧
+    Monotone (fun t ↦ ∫ x, penaltyConjDeriv h ((φ x + t - c (x, y)) / ε) ∂μ) ∧
+    StrictMonoOn (fun t ↦ ∫ x, penaltyConjDeriv h ((φ x + t - c (x, y)) / ε) ∂μ)
+      {t | 0 < ∫ x, penaltyConjDeriv h ((φ x + t - c (x, y)) / ε) ∂μ} ∧
+    Tendsto (fun t ↦ ∫ x, penaltyConjDeriv h ((φ x + t - c (x, y)) / ε) ∂μ) atBot (𝓝 0) ∧
+    Tendsto (fun t ↦ ∫ x, penaltyConjDeriv h ((φ x + t - c (x, y)) / ε) ∂μ) atTop atTop := by
+  sorry
+
+include hconv hcont h1 hsl hsc hdiff in
+/-- 2.2 The transform at `y` is the unique root: `F_y t = 1` exactly when `t` is the transform
+at `y`. -/
+theorem eq_regularizedTransform_iff {c : X × Y → ℝ} (hc : IsBoundedMeasurable c)
+    {ε : ℝ≥0} (hε : 0 < ε) {μ : Measure X} [IsProbabilityMeasure μ] {φ : X → ℝ}
+    (hφ : IsBoundedMeasurable φ) (y : Y) (t : ℝ) :
+    ∫ x, penaltyConjDeriv h ((φ x + t - c (x, y)) / ε) ∂μ = 1 ↔
+      t = regularizedTransform h ε c μ φ y := by
+  sorry
+
+/-- 2.2 The transform depends only on the `μ`-almost-everywhere class of `φ`, for every `h`,
+`ε` and `c`. -/
+theorem regularizedTransform_congr_ae (c : X × Y → ℝ) (ε : ℝ≥0) (μ : Measure X)
+    {φ φ' : X → ℝ} (hφ : φ =ᵐ[μ] φ') :
+    regularizedTransform h ε c μ φ = regularizedTransform h ε c μ φ' := by
+  sorry
+
+include hconv hcont h1 hsl hsc hdiff in
+/-- 2.2 Oscillation of a transform in `y` (Di Marino–Gerolin, Lemma 3.1(ii)):
+`|ψ(y) - ψ(y')| ≤ sup_x |c(x, y) - c(x, y')|`. -/
+theorem abs_regularizedTransform_sub_le {c : X × Y → ℝ} (hc : IsBoundedMeasurable c)
+    {ε : ℝ≥0} (hε : 0 < ε) {μ : Measure X} [IsProbabilityMeasure μ] {φ : X → ℝ}
+    (hφ : IsBoundedMeasurable φ) (y y' : Y) :
+    |regularizedTransform h ε c μ φ y - regularizedTransform h ε c μ φ y'| ≤
+      ⨆ x, |c (x, y) - c (x, y')| := by
+  sorry
+
+include hconv hcont h1 hsl hsc hdiff in
+/-- 2.2 Improvement of a pair (Di Marino–Gerolin, Lemma 3.3, for any value of `h'(1)`): a pair of
+transforms, `φ'` the `x`-transform of a translate of `ψ` and `ψ'` the `y`-transform of `φ'`, with
+at least the dual value of `(φ, ψ)` and with `φ' - ε h'(1)/2` and `ψ' - ε h'(1)/2` bounded by
+`2M`. -/
+theorem exists_transform_pair_dualValue_ge {c : X × Y → ℝ} (hc : IsBoundedMeasurable c)
+    {ε : ℝ≥0} (hε : 0 < ε) {μ : Measure X} {ν : Measure Y} [IsProbabilityMeasure μ]
+    [IsProbabilityMeasure ν] {M : ℝ} (hM : ∀ z, |c z| ≤ M) {φ : X → ℝ} {ψ : Y → ℝ}
+    (hφ : IsBoundedMeasurable φ) (hψ : IsBoundedMeasurable ψ) :
+    ∃ (φ' : X → ℝ) (ψ' : Y → ℝ) (a : ℝ),
+      φ' = regularizedTransform h ε (c ∘ Prod.swap) ν (fun y ↦ ψ y + a) ∧
+      ψ' = regularizedTransform h ε c μ φ' ∧
+      IsBoundedMeasurable φ' ∧ IsBoundedMeasurable ψ' ∧
+      regularizedDualValue h ε c μ ν φ ψ ≤ regularizedDualValue h ε c μ ν φ' ψ' ∧
+      (∀ x, |φ' x - ε * deriv h 1 / 2| ≤ 2 * M) ∧
+      (∀ y, |ψ' y - ε * deriv h 1 / 2| ≤ 2 * M) := by
+  sorry
+
+include hconv hcont h1 hsl hsc hdiff in
+/-- 2.2 Bounded almost-everywhere convergence: if `φₙ → φ` `μ`-almost everywhere with a uniform
+bound, the transforms converge at every `y`. In particular the graph of the transform is closed
+under bounded almost-everywhere convergence. -/
+theorem tendsto_regularizedTransform {c : X × Y → ℝ} (hc : IsBoundedMeasurable c)
+    {ε : ℝ≥0} (hε : 0 < ε) {μ : Measure X} [IsProbabilityMeasure μ] {φs : ℕ → X → ℝ}
+    {φ : X → ℝ} (hφs : ∀ n, IsBoundedMeasurable (φs n)) (hφ : IsBoundedMeasurable φ)
+    (hbdd : ∃ C, ∀ n x, |φs n x| ≤ C)
+    (hlim : ∀ᵐ x ∂μ, Tendsto (fun n ↦ φs n x) atTop (𝓝 (φ x))) (y : Y) :
+    Tendsto (fun n ↦ regularizedTransform h ε c μ (φs n) y) atTop
+      (𝓝 (regularizedTransform h ε c μ φ y)) := by
+  sorry
+
+/-- 2.2 For `klFun` the transform is the soft `c`-transform
+`ψ(y) = -ε log ∫ exp((φ(x) - c(x, y))/ε) dμ(x)`. -/
+theorem regularizedTransform_klFun {c : X × Y → ℝ} (hc : IsBoundedMeasurable c)
+    {ε : ℝ≥0} (hε : 0 < ε) {μ : Measure X} [IsProbabilityMeasure μ] {φ : X → ℝ}
+    (hφ : IsBoundedMeasurable φ) (y : Y) :
+    regularizedTransform klFun ε c μ φ y =
+      -ε * Real.log (∫ x, Real.exp ((φ x - c (x, y)) / ε) ∂μ) := by
+  sorry
+
+include hconv hcont h1 hsl hsc hdiff in
+/-- 2.3 Strong duality with attainment by bounded measurable potentials (Di Marino–Gerolin,
+Theorem 3.4 and 3.6): `C_ε.toReal` is the supremum of the dual value over bounded measurable pairs,
+attained by a bounded pair. -/
+theorem regularizedTransportCost_toReal_eq_iSup {c : X × Y → ℝ} (hc : IsBoundedMeasurable c)
+    {ε : ℝ≥0} (hε : 0 < ε) {μ : Measure X} {ν : Measure Y} [IsProbabilityMeasure μ]
+    [IsProbabilityMeasure ν] (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν) :
+    (regularizedTransportCost h ε (fun z ↦ (c z : EReal)) μ ν (μ.prod ν) lb).toReal =
+        ⨆ p : {p : (X → ℝ) × (Y → ℝ) // IsBoundedMeasurable p.1 ∧ IsBoundedMeasurable p.2},
+          regularizedDualValue h ε c μ ν p.1.1 p.1.2 ∧
+      ∃ (φ : X → ℝ) (ψ : Y → ℝ), IsBoundedMeasurable φ ∧ IsBoundedMeasurable ψ ∧
+        regularizedDualValue h ε c μ ν φ ψ =
+          (regularizedTransportCost h ε (fun z ↦ (c z : EReal)) μ ν (μ.prod ν) lb).toReal := by
+  sorry
+
+include hconv hcont h1 hsl hsc hdiff in
+/-- 2.3 For every maximizing bounded measurable pair the optimal coupling is
+`(μ ⊗ ν).withDensity ((h*)' ∘ ((φ ⊕ ψ - c)/ε))`. -/
+theorem isRegularizedOptimal_potentialPlan {c : X × Y → ℝ} (hc : IsBoundedMeasurable c)
+    {ε : ℝ≥0} (hε : 0 < ε) {μ : Measure X} {ν : Measure Y} [IsProbabilityMeasure μ]
+    [IsProbabilityMeasure ν] (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν)
+    {φ : X → ℝ} {ψ : Y → ℝ} (hφ : IsBoundedMeasurable φ) (hψ : IsBoundedMeasurable ψ)
+    (hmax : ∀ φ' ψ', IsBoundedMeasurable φ' → IsBoundedMeasurable ψ' →
+      regularizedDualValue h ε c μ ν φ' ψ' ≤ regularizedDualValue h ε c μ ν φ ψ) :
+    IsRegularizedOptimal h ε (fun z ↦ (c z : EReal)) (potentialPlan h ε c μ ν φ ψ) μ ν (μ.prod ν)
+      lb := by
+  sorry
+
+include hconv hcont h1 hsl hsc hdiff in
+/-- 2.3 The four-way equivalence (Di Marino–Gerolin, Theorem 3.6): a bounded measurable pair
+maximizes the dual value; each potential is almost everywhere the transform of the other; the
+candidate `potentialPlan h ε c μ ν φ ψ` is a coupling; the dual value equals the regularized
+cost. -/
+theorem isMax_regularizedDualValue_tfae {c : X × Y → ℝ} (hc : IsBoundedMeasurable c)
+    {ε : ℝ≥0} (hε : 0 < ε) {μ : Measure X} {ν : Measure Y} [IsProbabilityMeasure μ]
+    [IsProbabilityMeasure ν] (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν)
+    {φ : X → ℝ} {ψ : Y → ℝ} (hφ : IsBoundedMeasurable φ) (hψ : IsBoundedMeasurable ψ) :
+    List.TFAE
+      [∀ φ' ψ', IsBoundedMeasurable φ' → IsBoundedMeasurable ψ' →
+          regularizedDualValue h ε c μ ν φ' ψ' ≤ regularizedDualValue h ε c μ ν φ ψ,
+        φ =ᵐ[μ] regularizedTransform h ε (c ∘ Prod.swap) ν ψ ∧
+          ψ =ᵐ[ν] regularizedTransform h ε c μ φ,
+        IsCoupling (potentialPlan h ε c μ ν φ ψ) μ ν,
+        ((regularizedDualValue h ε c μ ν φ ψ : ℝ) : EReal) =
+          regularizedTransportCost h ε (fun z ↦ (c z : EReal)) μ ν (μ.prod ν) lb] := by
+  sorry
+
+include hconv hcont h1 hsl hsc hdiff in
+/-- 2.4 Item 1, full support and uniqueness of potentials: if
+`ε (h'(1) - h'(0)) > 2 min {Δ_X(c), Δ_Y(c)}`, read as
+`(ε : EReal) * (((deriv h 1 : ℝ) : EReal) - penaltyDerivZero h)` (Pinned conventions; it is `⊤`
+when `h'(0) = -∞` and `ε > 0`, in particular for `klFun`), the optimal coupling
+`π* = potentialPlan h ε c μ ν φ ψ` is equivalent to `μ ⊗ ν`,
+`φ ⊕ ψ = c + ε h'(dπ*/d(μ ⊗ ν))` holds `μ ⊗ ν`-almost everywhere with `h' = deriv h` the
+derivative on `(0, ∞)`, and the potentials are unique up to the gauge. -/
+theorem potentials_unique_of_two_mul_osc_lt {c : X × Y → ℝ} (hc : IsBoundedMeasurable c)
+    {ε : ℝ≥0} (hε : 0 < ε) {μ : Measure X} {ν : Measure Y} [IsProbabilityMeasure μ]
+    [IsProbabilityMeasure ν]
+    (hosc : ((2 * min (oscFst c) (oscSnd c) : ℝ) : EReal) <
+      (ε : EReal) * (((deriv h 1 : ℝ) : EReal) - penaltyDerivZero h))
+    {φ φ' : X → ℝ} {ψ ψ' : Y → ℝ} (hφ : IsBoundedMeasurable φ) (hψ : IsBoundedMeasurable ψ)
+    (hφ' : IsBoundedMeasurable φ') (hψ' : IsBoundedMeasurable ψ')
+    (hmax : ∀ φ' ψ', IsBoundedMeasurable φ' → IsBoundedMeasurable ψ' →
+      regularizedDualValue h ε c μ ν φ' ψ' ≤ regularizedDualValue h ε c μ ν φ ψ)
+    (hmax' : regularizedDualValue h ε c μ ν φ' ψ' = regularizedDualValue h ε c μ ν φ ψ) :
+    (potentialPlan h ε c μ ν φ ψ ≪ μ.prod ν ∧ μ.prod ν ≪ potentialPlan h ε c μ ν φ ψ) ∧
+      (∀ᵐ z ∂(μ.prod ν), φ z.1 + ψ z.2 =
+        c z + ε * deriv h ((potentialPlan h ε c μ ν φ ψ).rnDeriv (μ.prod ν) z).toReal) ∧
+      ∃ a : ℝ, φ' =ᵐ[μ] (fun x ↦ φ x + a) ∧ ψ' =ᵐ[ν] (fun y ↦ ψ y - a) := by
+  sorry
+
+section Polish
+
+variable [TopologicalSpace X] [PolishSpace X] [BorelSpace X]
+  [TopologicalSpace Y] [PolishSpace Y] [BorelSpace Y]
+
+include hconv hcont h1 hsl hsc hdiff in
+/-- 2.2 The transform is continuous when `y ↦ c (x, y)` is continuous for every `x`. -/
+theorem continuous_regularizedTransform {c : X × Y → ℝ} (hc : IsBoundedMeasurable c)
+    (hcy : ∀ x, Continuous fun y ↦ c (x, y)) {ε : ℝ≥0} (hε : 0 < ε) {μ : Measure X}
+    [IsProbabilityMeasure μ] {φ : X → ℝ} (hφ : IsBoundedMeasurable φ) :
+    Continuous (regularizedTransform h ε c μ φ) := by
+  sorry
+
+include hconv hcont h1 hsl hsc hdiff in
+/-- 2.4 Item 2, connected support (Yang–Zhang, Theorem 14, without dual regularity): for a
+continuous cost and a marginal with connected support, the potentials are unique up to the
+gauge. -/
+theorem potentials_unique_of_isConnected_support {c : X × Y → ℝ} (hc : IsBoundedMeasurable c)
+    (hcc : Continuous c) {ε : ℝ≥0} (hε : 0 < ε) {μ : Measure X} {ν : Measure Y}
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν]
+    (hconn : IsConnected μ.support ∨ IsConnected ν.support)
+    {φ φ' : X → ℝ} {ψ ψ' : Y → ℝ} (hφ : IsBoundedMeasurable φ) (hψ : IsBoundedMeasurable ψ)
+    (hφ' : IsBoundedMeasurable φ') (hψ' : IsBoundedMeasurable ψ')
+    (hmax : ∀ φ' ψ', IsBoundedMeasurable φ' → IsBoundedMeasurable ψ' →
+      regularizedDualValue h ε c μ ν φ' ψ' ≤ regularizedDualValue h ε c μ ν φ ψ)
+    (hmax' : regularizedDualValue h ε c μ ν φ' ψ' = regularizedDualValue h ε c μ ν φ ψ) :
+    ∃ a : ℝ, φ' =ᵐ[μ] (fun x ↦ φ x + a) ∧ ψ' =ᵐ[ν] (fun y ↦ ψ y - a) := by
+  sorry
+
+end Polish
+
+section Compact
+
+variable {Ω₁ Ω₂ : Type*} [MetricSpace Ω₁] [CompactSpace Ω₁] [MeasurableSpace Ω₁] [BorelSpace Ω₁]
+  [MetricSpace Ω₂] [CompactSpace Ω₂] [MeasurableSpace Ω₂] [BorelSpace Ω₂]
+
+include hconv hcont h1 hsl in
+/-- 2.5 Lorenz–Mahler, Theorem 3.1 with `P = λ₁ ⊗ λ₂`: for `λ_i` probability measures with
+full support, `μ_i ≪ λ_i` probability measures of finite penalty, a continuous cost and `ε > 0`,
+the regularized cost of the coerced cost is the supremum over continuous potentials, and the
+primal problem has a minimizer when this value is finite. -/
+theorem regularizedTransportCost_eq_iSup_continuous (lam₁ : Measure Ω₁) (lam₂ : Measure Ω₂)
+    [IsProbabilityMeasure lam₁] [IsProbabilityMeasure lam₂] [lam₁.IsOpenPosMeasure]
+    [lam₂.IsOpenPosMeasure]
+    (μ : Measure Ω₁) (ν : Measure Ω₂) [IsProbabilityMeasure μ] [IsProbabilityMeasure ν]
+    (hμ : μ ≪ lam₁) (hν : ν ≪ lam₂) (hμh : densityPenalty h μ lam₁ ≠ ∞)
+    (hνh : densityPenalty h ν lam₂ ≠ ∞) {c : Ω₁ × Ω₂ → ℝ} (hc : Continuous c) {ε : ℝ≥0}
+    (hε : 0 < ε) (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν) :
+    regularizedTransportCost h ε (fun z ↦ (c z : EReal)) μ ν (lam₁.prod lam₂) lb =
+        ⨆ α : C(Ω₁, ℝ) × C(Ω₂, ℝ),
+          ((∫ x, α.1 x ∂μ + ∫ y, α.2 y ∂ν -
+            ε * ∫ z, penaltyConj h ((α.1 z.1 + α.2 z.2 - c z) / ε) ∂(lam₁.prod lam₂) : ℝ) : EReal) ∧
+      (regularizedTransportCost h ε (fun z ↦ (c z : EReal)) μ ν (lam₁.prod lam₂) lb ≠ ⊤ →
+        ∃ π : Measure (Ω₁ × Ω₂),
+          IsRegularizedOptimal h ε (fun z ↦ (c z : EReal)) π μ ν (lam₁.prod lam₂) lb) := by
+  sorry
+
+end Compact
+
+end Layer2
+
+/-! ## Layer 3: finite spaces -/
+
+section Layer3
+
+variable {ι κ : Type*} [Fintype ι] [Fintype κ] [MeasurableSpace ι] [MeasurableSingletonClass ι]
+  [MeasurableSpace κ] [MeasurableSingletonClass κ]
+variable {h : ℝ → ℝ}
+variable (hconv : ConvexOn ℝ (Ici 0) h) (hcont : ContinuousOn h (Ici 0)) (h1 : h 1 = 0)
+  (hsl : Tendsto (fun t ↦ h t / t) atTop atTop)
+  (hsc : StrictConvexOn ℝ (Ici 0) h) (hdiff : ∀ t, 0 < t → DifferentiableAt ℝ h t)
+
+include hconv hcont h1 hsl hsc in
+/-- 3.1 The minimum of the finite program is attained at a unique plan `π*(C)`. -/
+theorem existsUnique_isMinOn_regularizedObjective {ε : ℝ≥0} (hε : 0 < ε) (C : _root_.Matrix ι κ ℝ)
+    {a : ι → ℝ} {b : κ → ℝ} (ha : ∀ i, 0 < a i) (hb : ∀ j, 0 < b j) (ha1 : ∑ i, a i = 1)
+    (hb1 : ∑ j, b j = 1) :
+    ∃! π : _root_.Matrix ι κ ℝ, π ∈ _root_.Matrix.transportPolytope a b ∧
+      Matrix.regularizedObjective h ε C a b π = Matrix.regularizedValue h ε C a b := by
+  sorry
+
+include hconv hcont h1 hsl hsc in
+/-- 3.1 Bridge: with `μ`, `ν` the measures of weights `a`, `b` and `c` the cost
+`(i, j) ↦ C_ij` coerced to `EReal`, the finite value is
+`(regularizedTransportCost h ε c μ ν (μ.prod ν) lb).toReal`. -/
+theorem regularizedValue_eq_toReal {ε : ℝ≥0} (hε : 0 < ε) (C : _root_.Matrix ι κ ℝ)
+    {a : ι → ℝ} {b : κ → ℝ} (ha : ∀ i, 0 < a i) (hb : ∀ j, 0 < b j) (ha1 : ∑ i, a i = 1)
+    (hb1 : ∑ j, b j = 1)
+    (lb : IntegrableSplitLowerBound (fun z : ι × κ ↦ ((C z.1 z.2 : ℝ) : EReal)) (weightMeasure a)
+      (weightMeasure b)) :
+    Matrix.regularizedValue h ε C a b =
+      (regularizedTransportCost h ε (fun z : ι × κ ↦ ((C z.1 z.2 : ℝ) : EReal)) (weightMeasure a)
+        (weightMeasure b) ((weightMeasure a).prod (weightMeasure b)) lb).toReal := by
+  sorry
+
+include hconv hcont h1 hsl hsc in
+/-- 3.1 Bridge for the minimizer: the measure of weights `π*(C)` is the optimal coupling. -/
+theorem isRegularizedOptimal_of_isMinOn {ε : ℝ≥0} (hε : 0 < ε) (C : _root_.Matrix ι κ ℝ)
+    {a : ι → ℝ} {b : κ → ℝ} (ha : ∀ i, 0 < a i) (hb : ∀ j, 0 < b j) (ha1 : ∑ i, a i = 1)
+    (hb1 : ∑ j, b j = 1)
+    (lb : IntegrableSplitLowerBound (fun z : ι × κ ↦ ((C z.1 z.2 : ℝ) : EReal)) (weightMeasure a)
+      (weightMeasure b))
+    {π : _root_.Matrix ι κ ℝ} (hπ : π ∈ _root_.Matrix.transportPolytope a b)
+    (hmin : Matrix.regularizedObjective h ε C a b π = Matrix.regularizedValue h ε C a b) :
+    IsRegularizedOptimal h ε (fun z : ι × κ ↦ ((C z.1 z.2 : ℝ) : EReal))
+      (weightMeasure fun z : ι × κ ↦ π z.1 z.2) (weightMeasure a) (weightMeasure b)
+      ((weightMeasure a).prod (weightMeasure b)) lb := by
+  sorry
+
+/-- 3.1 Bridge to the finite entropic theory, termwise: for positive weights of mass `1` and `π` in
+the polytope, the objective for `klFun` is Tau Ceti's `Matrix.entropicTransportObjective`, at the
+real parameter `(ε : ℝ)`. -/
+theorem regularizedObjective_klFun (ε : ℝ≥0) (C : _root_.Matrix ι κ ℝ) {a : ι → ℝ} {b : κ → ℝ}
+    (ha : ∀ i, 0 < a i) (hb : ∀ j, 0 < b j) (ha1 : ∑ i, a i = 1) (hb1 : ∑ j, b j = 1)
+    {π : _root_.Matrix ι κ ℝ} (hπ : π ∈ _root_.Matrix.transportPolytope a b) :
+    Matrix.regularizedObjective klFun ε C a b π =
+      _root_.Matrix.entropicTransportObjective C (ε : ℝ) a b π := by
+  sorry
+
+/-- 3.1 Bridge to the finite entropic theory: for positive weights of mass `1`, the finite value
+for `klFun` is Tau Ceti's `Matrix.entropicTransportValue` at the real parameter `(ε : ℝ)`. -/
+theorem regularizedValue_klFun (ε : ℝ≥0) (C : _root_.Matrix ι κ ℝ) {a : ι → ℝ} {b : κ → ℝ}
+    (ha : ∀ i, 0 < a i) (hb : ∀ j, 0 < b j) (ha1 : ∑ i, a i = 1) (hb1 : ∑ j, b j = 1) :
+    Matrix.regularizedValue klFun ε C a b = _root_.Matrix.entropicTransportValue C (ε : ℝ) a b := by
+  sorry
+
+/-- 3.2 The case `s₀ = -∞`: for `θ` injective with no zeros and `w` with nonzero entries, two
+admissible pairs `(f, g)`, `(f', g')` for the same `π` differ by the gauge `(f + α, g - α)`. -/
+theorem eq_add_gauge_of_admissible [Nonempty ι] [Nonempty κ] (w C π : _root_.Matrix ι κ ℝ)
+    (hw : ∀ i j, w i j ≠ 0) {ε : ℝ} (hε : 0 < ε) {θ : ℝ → ℝ} (hθinj : Function.Injective θ)
+    (hθ : ∀ s, θ s ≠ 0) {f f' : ι → ℝ} {g g' : κ → ℝ}
+    (hfg : ∀ i j, π i j = w i j * θ ((f i + g j - C i j) / ε))
+    (hfg' : ∀ i j, π i j = w i j * θ ((f' i + g' j - C i j) / ε)) :
+    ∃ α : ℝ, (∀ i, f' i = f i + α) ∧ ∀ j, g' j = g j - α := by
+  sorry
+
+include hconv hcont h1 hsl hsc in
+/-- 3.4 Dependence on the cost: in the setting of §3.1 (positive weights of mass `1`, `ε > 0`),
+`C ↦ regularizedValue h ε C a b` is concave on the space of real matrices. -/
+theorem concaveOn_regularizedValue {ε : ℝ≥0} (hε : 0 < ε) {a : ι → ℝ} {b : κ → ℝ}
+    (ha : ∀ i, 0 < a i) (hb : ∀ j, 0 < b j) (ha1 : ∑ i, a i = 1) (hb1 : ∑ j, b j = 1) :
+    ConcaveOn ℝ univ fun C : _root_.Matrix ι κ ℝ ↦ Matrix.regularizedValue h ε C a b := by
+  sorry
+
+section Gradient
+
+open scoped Matrix.Norms.Frobenius
+
+include hconv hcont h1 hsl hsc in
+/-- 3.4 The value is differentiable in the cost, with gradient `π*(C)` for the Frobenius inner
+product: `H ↦ ∑ π*_ij(C) H_ij`. -/
+theorem hasGradientAt_regularizedValue {ε : ℝ≥0} (hε : 0 < ε) (C : _root_.Matrix ι κ ℝ)
+    {a : ι → ℝ} {b : κ → ℝ} (ha : ∀ i, 0 < a i) (hb : ∀ j, 0 < b j) (ha1 : ∑ i, a i = 1)
+    (hb1 : ∑ j, b j = 1) {π : _root_.Matrix ι κ ℝ} (hπ : π ∈ _root_.Matrix.transportPolytope a b)
+    (hmin : Matrix.regularizedObjective h ε C a b π = Matrix.regularizedValue h ε C a b) :
+    HasGradientAt (fun D : _root_.Matrix ι κ ℝ ↦ Matrix.regularizedValue h ε D a b) π C := by
+  sorry
+
+end Gradient
+
+end Layer3
+
+/-! ## Layer 4: the generalized Sinkhorn algorithm -/
+
+section Layer4
+
+variable {X Y : Type*} [MeasurableSpace X] [MeasurableSpace Y]
+variable {h : ℝ → ℝ}
+variable (hconv : ConvexOn ℝ (Ici 0) h) (hcont : ContinuousOn h (Ici 0)) (h1 : h 1 = 0)
+  (hsl : Tendsto (fun t ↦ h t / t) atTop atTop)
+  (hsc : StrictConvexOn ℝ (Ici 0) h) (hdiff : ∀ t, 0 < t → DifferentiableAt ℝ h t)
+
+include hconv hcont h1 hsl hsc hdiff in
+/-- 4.1 `π_n`, the candidate of `(φ_n, ψ_n)`, has first marginal `μ`, and `π'_n`, the candidate of
+`(φ_n, ψ_{n+1})`, has second marginal `ν`, exactly. -/
+theorem sinkhorn_marginals {c : X × Y → ℝ} (hc : IsBoundedMeasurable c) {ε : ℝ≥0} (hε : 0 < ε)
+    {μ : Measure X} {ν : Measure Y} [IsProbabilityMeasure μ] [IsProbabilityMeasure ν]
+    {ψ₀ : Y → ℝ} (hψ₀ : IsBoundedMeasurable ψ₀) (n : ℕ) :
+    (potentialPlan h ε c μ ν (regularizedSinkhorn h ε c μ ν ψ₀ n).1
+        (regularizedSinkhorn h ε c μ ν ψ₀ n).2).fst = μ ∧
+      (potentialPlan h ε c μ ν (regularizedSinkhorn h ε c μ ν ψ₀ n).1
+        (regularizedSinkhorn h ε c μ ν ψ₀ (n + 1)).2).snd = ν := by
+  sorry
+
+include hconv hcont h1 hsl hsc hdiff in
+/-- 4.1 The dual values are nondecreasing along
+`(φ₀, ψ₀), (φ₀, ψ₁), (φ₁, ψ₁), (φ₁, ψ₂), …`. -/
+theorem sinkhorn_dualValue_mono {c : X × Y → ℝ} (hc : IsBoundedMeasurable c) {ε : ℝ≥0}
+    (hε : 0 < ε) {μ : Measure X} {ν : Measure Y} [IsProbabilityMeasure μ]
+    [IsProbabilityMeasure ν] {ψ₀ : Y → ℝ} (hψ₀ : IsBoundedMeasurable ψ₀) (n : ℕ) :
+    regularizedDualValue h ε c μ ν (regularizedSinkhorn h ε c μ ν ψ₀ n).1
+        (regularizedSinkhorn h ε c μ ν ψ₀ n).2 ≤
+      regularizedDualValue h ε c μ ν (regularizedSinkhorn h ε c μ ν ψ₀ n).1
+        (regularizedSinkhorn h ε c μ ν ψ₀ (n + 1)).2 ∧
+    regularizedDualValue h ε c μ ν (regularizedSinkhorn h ε c μ ν ψ₀ n).1
+        (regularizedSinkhorn h ε c μ ν ψ₀ (n + 1)).2 ≤
+      regularizedDualValue h ε c μ ν (regularizedSinkhorn h ε c μ ν ψ₀ (n + 1)).1
+        (regularizedSinkhorn h ε c μ ν ψ₀ (n + 1)).2 := by
+  sorry
+
+section Polish
+
+variable [TopologicalSpace X] [PolishSpace X] [BorelSpace X]
+  [TopologicalSpace Y] [PolishSpace Y] [BorelSpace Y]
+
+include hconv hcont h1 hsl hsc hdiff in
+/-- 4.2 The dual values along the Sinkhorn sequence converge to the regularized cost. -/
+theorem tendsto_sinkhorn_dualValue {c : X × Y → ℝ} (hc : IsBoundedMeasurable c) {ε : ℝ≥0}
+    (hε : 0 < ε) {μ : Measure X} {ν : Measure Y} [IsProbabilityMeasure μ]
+    [IsProbabilityMeasure ν] (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν)
+    {ψ₀ : Y → ℝ} (hψ₀ : IsBoundedMeasurable ψ₀) :
+    Tendsto (fun n ↦ regularizedDualValue h ε c μ ν (regularizedSinkhorn h ε c μ ν ψ₀ n).1
+        (regularizedSinkhorn h ε c μ ν ψ₀ n).2) atTop
+      (𝓝 (regularizedTransportCost h ε (fun z ↦ (c z : EReal)) μ ν (μ.prod ν) lb).toReal) := by
+  sorry
+
+end Polish
+
+end Layer4
+
+/-! ## Layer 5: the small-regularization limit -/
+
+section Layer5
+
+variable {X Y : Type*} [MeasurableSpace X] [MeasurableSpace Y]
+variable {h : ℝ → ℝ}
+variable (hconv : ConvexOn ℝ (Ici 0) h) (hcont : ContinuousOn h (Ici 0)) (h1 : h 1 = 0)
+  (hsl : Tendsto (fun t ↦ h t / t) atTop atTop)
+  (hsc : StrictConvexOn ℝ (Ici 0) h)
+
+/-- 5.2 Finite-penalty recovery (hypothesis): every coupling is approximated in cost by couplings
+of finite penalty against `μ ⊗ ν`. -/
+def FinitePenaltyRecovery (h : ℝ → ℝ) (c : X × Y → EReal) (μ : Measure X) (ν : Measure Y)
+    (lb : IntegrableSplitLowerBound c μ ν) : Prop :=
+  ∀ (π : Measure (X × Y)) (hπ : IsCoupling π μ ν), ∀ δ : ℝ, 0 < δ →
+    ∃ (σ : Measure (X × Y)) (hσ : IsCoupling σ μ ν), densityPenalty h σ (μ.prod ν) ≠ ∞ ∧
+      planCostBddBelow σ hσ lb ≤ planCostBddBelow π hπ lb + (δ : EReal)
+
+/-- 5.2 Weak recovery (hypothesis), on Polish spaces with their Borel σ-algebras: every coupling
+is a weak limit of couplings of finite penalty whose costs have limsup at most its cost. -/
+def WeakRecovery [TopologicalSpace X] [PolishSpace X] [BorelSpace X]
+    [TopologicalSpace Y] [PolishSpace Y] [BorelSpace Y]
+    (h : ℝ → ℝ) (c : X × Y → EReal) (μ : ProbabilityMeasure X) (ν : ProbabilityMeasure Y)
+    (lb : IntegrableSplitLowerBound c (μ : Measure X) (ν : Measure Y)) : Prop :=
+  ∀ (π : ProbabilityMeasure (X × Y)) (hπ : IsCoupling (π : Measure (X × Y)) μ ν),
+    ∃ (σ : ℕ → ProbabilityMeasure (X × Y)) (hσ : ∀ k, IsCoupling (σ k : Measure (X × Y)) μ ν),
+      (∀ k, densityPenalty h (σ k : Measure (X × Y)) ((μ : Measure X).prod ν) ≠ ∞) ∧
+        Tendsto σ atTop (𝓝 π) ∧
+        limsup (fun k ↦ planCostBddBelow (σ k : Measure (X × Y)) (hσ k) lb) atTop ≤
+          planCostBddBelow (π : Measure (X × Y)) hπ lb
+
+/-- 5.1 Monotonicity in `ε`. -/
+theorem regularizedTransportCost_mono_eps {c : X × Y → EReal} {μ : Measure X} {ν : Measure Y}
+    (P : Measure (X × Y))
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] [IsProbabilityMeasure P]
+    (lb : IntegrableSplitLowerBound c μ ν) :
+    Monotone fun ε : ℝ≥0 ↦ regularizedTransportCost h ε c μ ν P lb := by
+  sorry
+
+/-- 5.1 The value is less than `⊤` for one `ε > 0` exactly when it is for every `ε > 0`. -/
+theorem regularizedTransportCost_lt_top_iff_forall {c : X × Y → EReal} {μ : Measure X}
+    {ν : Measure Y} (P : Measure (X × Y))
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] [IsProbabilityMeasure P]
+    (lb : IntegrableSplitLowerBound c μ ν) :
+    (∃ ε : ℝ≥0, 0 < ε ∧ regularizedTransportCost h ε c μ ν P lb < ⊤) ↔
+      ∀ ε : ℝ≥0, 0 < ε → regularizedTransportCost h ε c μ ν P lb < ⊤ := by
+  sorry
+
+/-- 5.1 `⨅ ε > 0, C_ε` is the infimum of the cost over the couplings of finite penalty, and
+`C_ε` converges to it as `ε ↓ 0`. -/
+theorem iInf_regularizedTransportCost {c : X × Y → EReal} {μ : Measure X} {ν : Measure Y}
+    (P : Measure (X × Y))
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] [IsProbabilityMeasure P]
+    (lb : IntegrableSplitLowerBound c μ ν) :
+    ⨅ (ε : ℝ≥0) (_ : 0 < ε), regularizedTransportCost h ε c μ ν P lb =
+        ⨅ (π : Measure (X × Y)) (hπ : IsCoupling π μ ν) (_ : densityPenalty h π P ≠ ∞),
+          planCostBddBelow π hπ lb ∧
+      Tendsto (fun ε : ℝ≥0 ↦ regularizedTransportCost h ε c μ ν P lb) (𝓝[>] 0)
+        (𝓝 (⨅ (π : Measure (X × Y)) (hπ : IsCoupling π μ ν) (_ : densityPenalty h π P ≠ ∞),
+          planCostBddBelow π hπ lb)) := by
+  sorry
+
+/-- 5.2 Block approximation: for measurable maps `p`, `q` to finite types with measurable
+singletons and a coupling `π` of probability measures, the cell masses of `π` are absolutely
+continuous with respect to those of `μ ⊗ ν` (the hypothesis of Tau Ceti's
+`TauCeti.IsCoupling.isCoupling_fitLaw_prodMap`). -/
+theorem map_prodMap_absolutelyContinuous {π : Measure (X × Y)} {μ : Measure X}
+    {ν : Measure Y} {ι κ : Type*} [MeasurableSpace ι] [MeasurableSpace κ] {p : X → ι} {q : Y → κ}
+    [Finite ι] [Finite κ] [MeasurableSingletonClass ι] [MeasurableSingletonClass κ]
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] (hπ : IsCoupling π μ ν) (hp : Measurable p)
+    (hq : Measurable q) :
+    π.map (Prod.map p q) ≪ (μ.prod ν).map (Prod.map p q) := by
+  sorry
+
+/-- 5.2 Block approximation: with no absolute-continuity hypothesis, the block approximation
+`(μ ⊗ ν).fitLaw (Prod.map p q) (π.map (Prod.map p q))` is a coupling of `μ` and `ν` with the cell
+masses of `π`. -/
+theorem isCoupling_fitLaw_prodMap_of_finite {π : Measure (X × Y)} {μ : Measure X}
+    {ν : Measure Y} {ι κ : Type*} [MeasurableSpace ι] [MeasurableSpace κ] {p : X → ι} {q : Y → κ}
+    [Finite ι] [Finite κ] [MeasurableSingletonClass ι] [MeasurableSingletonClass κ]
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] (hπ : IsCoupling π μ ν) (hp : Measurable p)
+    (hq : Measurable q) :
+    IsCoupling ((μ.prod ν).fitLaw (Prod.map p q) (π.map (Prod.map p q))) μ ν ∧
+      ((μ.prod ν).fitLaw (Prod.map p q) (π.map (Prod.map p q))).map (Prod.map p q) =
+        π.map (Prod.map p q) := by
+  sorry
+
+/-- 5.2 Block approximation (Tier B): for measurable maps `p`, `q` to finite types and a coupling
+`π`, the block approximation `(μ ⊗ ν).fitLaw (Prod.map p q) (π.map (Prod.map p q))` has finite
+penalty for every function `h : ℝ → ℝ`, with no hypothesis on `h` and none of absolute continuity
+(generalizing `TauCeti.IsCoupling.exists_isCoupling_klDiv_ne_top_map_prodMap_eq`). -/
+theorem densityPenalty_fitLaw_prodMap_ne_top {π : Measure (X × Y)} {μ : Measure X}
+    {ν : Measure Y} {ι κ : Type*} [MeasurableSpace ι] [MeasurableSpace κ] {p : X → ι} {q : Y → κ}
+    [Finite ι] [Finite κ] [MeasurableSingletonClass ι] [MeasurableSingletonClass κ]
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] (hπ : IsCoupling π μ ν) (hp : Measurable p)
+    (hq : Measurable q) :
+    densityPenalty h ((μ.prod ν).fitLaw (Prod.map p q) (π.map (Prod.map p q))) (μ.prod ν) ≠ ∞ := by
+  sorry
+
+/-- 5.2 Finite-penalty recovery holds exactly when `C_ε → C₀` as `ε ↓ 0`. -/
+theorem finitePenaltyRecovery_iff_tendsto {c : X × Y → EReal} {μ : Measure X} {ν : Measure Y}
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] (lb : IntegrableSplitLowerBound c μ ν) :
+    FinitePenaltyRecovery h c μ ν lb ↔
+      Tendsto (fun ε : ℝ≥0 ↦ regularizedTransportCost h ε c μ ν (μ.prod ν) lb) (𝓝[>] 0)
+        (𝓝 (transportCostBddBelow c μ ν lb)) := by
+  sorry
+
+/-- 5.2 Weak recovery implies finite-penalty recovery, on Polish spaces. -/
+theorem WeakRecovery.finitePenaltyRecovery {X Y : Type*}
+    [TopologicalSpace X] [PolishSpace X] [MeasurableSpace X] [BorelSpace X]
+    [TopologicalSpace Y] [PolishSpace Y] [MeasurableSpace Y] [BorelSpace Y]
+    {c : X × Y → EReal} {μ : ProbabilityMeasure X} {ν : ProbabilityMeasure Y}
+    {lb : IntegrableSplitLowerBound c (μ : Measure X) (ν : Measure Y)}
+    (hw : WeakRecovery h c μ ν lb) :
+    FinitePenaltyRecovery h c (μ : Measure X) (ν : Measure Y) lb := by
+  sorry
+
+/-- 5.2 Regime 1, partition cells: for a real cost such that for every `η > 0` there are
+measurable maps `p`, `q` to finite types with `c (x, y) ≤ c (x', y') + η` whenever `p x = p x'` and
+`q y = q y'`, finite-penalty recovery holds. -/
+theorem finitePenaltyRecovery_of_partition {c : X × Y → ℝ} {μ : Measure X} {ν : Measure Y}
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν]
+    (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν)
+    (hpart : ∀ η : ℝ, 0 < η → ∃ (ι κ : Type) (_ : MeasurableSpace ι) (_ : MeasurableSpace κ)
+      (_ : Finite ι) (_ : Finite κ) (p : X → ι) (q : Y → κ), Measurable p ∧ Measurable q ∧
+        ∀ x x' y y', p x = p x' → q y = q y' → c (x, y) ≤ c (x', y') + η) :
+    FinitePenaltyRecovery h (fun z ↦ (c z : EReal)) μ ν lb := by
+  sorry
+
+section Polish
+
+variable [TopologicalSpace X] [PolishSpace X] [BorelSpace X]
+  [TopologicalSpace Y] [PolishSpace Y] [BorelSpace Y]
+
+/-- 5.2 Regime 2, continuous costs dominated by split terms: for a continuous real cost with
+`|c (x, y)| ≤ a x + b y` for nonnegative integrable `a`, `b`, weak recovery holds. -/
+theorem weakRecovery_of_continuous_le_add {c : X × Y → ℝ} (hc : Continuous c)
+    {μ : ProbabilityMeasure X} {ν : ProbabilityMeasure Y} {a : X → ℝ} {b : Y → ℝ}
+    (ha : ∀ x, 0 ≤ a x) (hb : ∀ y, 0 ≤ b y) (hai : Integrable a (μ : Measure X))
+    (hbi : Integrable b (ν : Measure Y)) (hab : ∀ x y, |c (x, y)| ≤ a x + b y)
+    (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) (μ : Measure X) (ν : Measure Y)) :
+    WeakRecovery h (fun z ↦ (c z : EReal)) μ ν lb := by
+  sorry
+
+include hconv hcont h1 hsl in
+/-- 5.3 Cluster points of optimal couplings are optimal plans: if `C_ε → C₀ < ⊤` and `π_n` is
+optimal for `ε_n ↓ 0` with `π_n → π` weakly, then `π` is an optimal plan, for a lower
+semicontinuous cost. -/
+theorem isRegularizedOptimal_zero_of_tendsto {c : X × Y → EReal} (hc : LowerSemicontinuous c)
+    {μ : ProbabilityMeasure X} {ν : ProbabilityMeasure Y} {P : Measure (X × Y)}
+    [IsProbabilityMeasure P]
+    (lb : IntegrableSplitLowerBound c (μ : Measure X) (ν : Measure Y))
+    (hlim : Tendsto (fun ε : ℝ≥0 ↦ regularizedTransportCost h ε c μ ν P lb) (𝓝[>] 0)
+      (𝓝 (transportCostBddBelow c μ ν lb)))
+    (hfin : transportCostBddBelow c μ ν lb < ⊤) {ε : ℕ → ℝ≥0} (hε : Tendsto ε atTop (𝓝[>] 0))
+    {π : ℕ → ProbabilityMeasure (X × Y)} {π₀ : ProbabilityMeasure (X × Y)}
+    (hopt : ∀ n, IsRegularizedOptimal h (ε n) c (π n : Measure (X × Y)) μ ν P lb)
+    (hπ : Tendsto π atTop (𝓝 π₀)) :
+    IsRegularizedOptimal h 0 c (π₀ : Measure (X × Y)) μ ν P lb := by
+  sorry
+
+include hconv hcont h1 hsl in
+/-- 5.3 Γ-convergence: under weak recovery, for every sequence `ε_n ↓ 0` the functionals
+`π ↦ planCostBddBelow π hπ lb + ε_n * densityPenalty h π (μ ⊗ ν)` on `Coupling μ ν` Γ-converge to
+`π ↦ planCostBddBelow π hπ lb`, in Tau Ceti's sense. -/
+theorem tendstoGamma_regularized {c : X × Y → EReal} (hc : LowerSemicontinuous c)
+    {μ : ProbabilityMeasure X} {ν : ProbabilityMeasure Y}
+    (lb : IntegrableSplitLowerBound c (μ : Measure X) (ν : Measure Y))
+    (hrec : WeakRecovery h c μ ν lb) {ε : ℕ → ℝ≥0} (hε : Tendsto ε atTop (𝓝[>] 0)) :
+    TendstoGamma
+      (fun n (π : Coupling μ ν) ↦ planCostBddBelow (π.1 : Measure (X × Y)) π.2 lb +
+        (ε n : EReal) *
+          ((densityPenalty h (π.1 : Measure (X × Y)) ((μ : Measure X).prod ν) : ℝ≥0∞) : EReal))
+      (fun π : Coupling μ ν ↦ planCostBddBelow (π.1 : Measure (X × Y)) π.2 lb) := by
+  sorry
+
+include hconv hcont h1 hsl hsc in
+/-- 5.4 Item 1: if some optimal plan `σ` has finite penalty,
+`C₀ ≤ C_ε ≤ C₀ + ε densityPenalty σ`. -/
+theorem selection_bounds {c : X × Y → EReal} {μ : Measure X} {ν : Measure Y} {P : Measure (X × Y)}
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] [IsProbabilityMeasure P]
+    (lb : IntegrableSplitLowerBound c μ ν) {σ : Measure (X × Y)}
+    (hσ : IsRegularizedOptimal h 0 c σ μ ν P lb) (hσP : densityPenalty h σ P ≠ ∞) (ε : ℝ≥0) :
+    transportCostBddBelow c μ ν lb ≤ regularizedTransportCost h ε c μ ν P lb ∧
+      regularizedTransportCost h ε c μ ν P lb ≤
+        transportCostBddBelow c μ ν lb +
+          (ε : EReal) * ((densityPenalty h σ P : ℝ≥0∞) : EReal) := by
+  sorry
+
+include hconv hcont h1 hsl hsc in
+/-- 5.4 Item 2: among optimal plans there is exactly one, `πₘ`, of least penalty, when some
+optimal plan has finite penalty (lower semicontinuous cost on Polish spaces). -/
+theorem existsUnique_least_penalty_optimalPlan {c : X × Y → EReal} (hc : LowerSemicontinuous c)
+    {μ : ProbabilityMeasure X} {ν : ProbabilityMeasure Y} {P : Measure (X × Y)}
+    [IsProbabilityMeasure P]
+    (lb : IntegrableSplitLowerBound c (μ : Measure X) (ν : Measure Y))
+    (hfin : transportCostBddBelow c μ ν lb < ⊤) {σ : Measure (X × Y)}
+    (hσ : IsRegularizedOptimal h 0 c σ μ ν P lb) (hσP : densityPenalty h σ P ≠ ∞) :
+    ∃! πₘ : Measure (X × Y), IsRegularizedOptimal h 0 c πₘ μ ν P lb ∧
+      ∀ π : Measure (X × Y), IsRegularizedOptimal h 0 c π μ ν P lb →
+        densityPenalty h πₘ P ≤ densityPenalty h π P := by
+  sorry
+
+include hconv hcont h1 hsl hsc in
+/-- 5.4 Item 4: the densities of the optimal couplings `π_ε` converge in `L¹(P)` to that of the
+least-penalty optimal plan `πₘ`, so `π_ε → πₘ` in total variation. -/
+theorem tendsto_rnDeriv_L1_selection {c : X × Y → EReal} (hc : LowerSemicontinuous c)
+    {μ : ProbabilityMeasure X} {ν : ProbabilityMeasure Y} {P : Measure (X × Y)}
+    [IsProbabilityMeasure P]
+    (lb : IntegrableSplitLowerBound c (μ : Measure X) (ν : Measure Y))
+    (hfin : transportCostBddBelow c μ ν lb < ⊤) {σ : Measure (X × Y)}
+    (hσ : IsRegularizedOptimal h 0 c σ μ ν P lb) (hσP : densityPenalty h σ P ≠ ∞)
+    {πₘ : Measure (X × Y)} (hπₘ : IsRegularizedOptimal h 0 c πₘ μ ν P lb)
+    (hleast : ∀ π : Measure (X × Y), IsRegularizedOptimal h 0 c π μ ν P lb →
+      densityPenalty h πₘ P ≤ densityPenalty h π P)
+    {ε : ℕ → ℝ≥0} (hε : Tendsto ε atTop (𝓝[>] 0)) {π : ℕ → Measure (X × Y)}
+    (hopt : ∀ n, IsRegularizedOptimal h (ε n) c (π n) μ ν P lb) :
+    Tendsto (fun n ↦ ∫⁻ z, ENNReal.ofReal |((π n).rnDeriv P z).toReal - (πₘ.rnDeriv P z).toReal| ∂P)
+      atTop (𝓝 0) := by
+  sorry
+
+include hconv hcont h1 hsl hsc in
+/-- 5.4 Item 5: `(C_ε - C₀)/ε → densityPenalty h πₘ P`. -/
+theorem tendsto_selection_quotient {c : X × Y → EReal} (hc : LowerSemicontinuous c)
+    {μ : ProbabilityMeasure X} {ν : ProbabilityMeasure Y} {P : Measure (X × Y)}
+    [IsProbabilityMeasure P]
+    (lb : IntegrableSplitLowerBound c (μ : Measure X) (ν : Measure Y))
+    (hfin : transportCostBddBelow c μ ν lb < ⊤) {σ : Measure (X × Y)}
+    (hσ : IsRegularizedOptimal h 0 c σ μ ν P lb) (hσP : densityPenalty h σ P ≠ ∞)
+    {πₘ : Measure (X × Y)} (hπₘ : IsRegularizedOptimal h 0 c πₘ μ ν P lb)
+    (hleast : ∀ π : Measure (X × Y), IsRegularizedOptimal h 0 c π μ ν P lb →
+      densityPenalty h πₘ P ≤ densityPenalty h π P) :
+    Tendsto (fun ε : ℝ≥0 ↦
+        (regularizedTransportCost h ε c μ ν P lb - transportCostBddBelow c μ ν lb) /
+          (ε : EReal)) (𝓝[>] 0) (𝓝 ((densityPenalty h πₘ P : ℝ≥0∞) : EReal)) := by
+  sorry
+
+end Polish
+
+end Layer5
+
+/-! ## Layer 7: path-space formulation -/
+
+section Layer7
+
+variable {Ω X Y : Type*} [MeasurableSpace Ω] [MeasurableSpace X] [MeasurableSpace Y]
+variable {h : ℝ → ℝ}
+variable (hconv : ConvexOn ℝ (Ici 0) h) (hcont : ContinuousOn h (Ici 0)) (h1 : h 1 = 0)
+  (hsl : Tendsto (fun t ↦ h t / t) atTop atTop)
+  (hsc : StrictConvexOn ℝ (Ici 0) h)
+
+/-- 7.1 The dynamic value does not depend on the lower bound. -/
+theorem dynamicRegularizedTransportCost_congr_lowerBound {c : X × Y → EReal} (ε : ℝ≥0)
+    (R : Measure Ω) (e : Ω → X × Y) {μ : Measure X} {ν : Measure Y}
+    [IsProbabilityMeasure R] [IsProbabilityMeasure μ] [IsProbabilityMeasure ν]
+    (lb lb' : IntegrableSplitLowerBound c μ ν) :
+    dynamicRegularizedTransportCost h ε c R e μ ν lb =
+      dynamicRegularizedTransportCost h ε c R e μ ν lb' := by
+  sorry
+
+include hconv hcont h1 hsl in
+/-- 7.1 Reduction to the static problem:
+`dynamicRegularizedTransportCost h ε c R e μ ν lb` is
+`regularizedTransportCost h ε c μ ν (R.map e) lb`. -/
+theorem dynamicRegularizedTransportCost_eq {c : X × Y → EReal} (ε : ℝ≥0) (R : Measure Ω)
+    [IsProbabilityMeasure R] {e : Ω → X × Y} (he : Measurable e) {μ : Measure X} {ν : Measure Y}
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] (lb : IntegrableSplitLowerBound c μ ν) :
+    dynamicRegularizedTransportCost h ε c R e μ ν lb =
+      regularizedTransportCost h ε c μ ν (R.map e) lb := by
+  sorry
+
+include hconv hcont h1 hsl in
+/-- 7.1 For `π ≪ R.map e`, the measure `Q_π = R.fitLaw e π` has `Q_π.map e = π` and
+`densityPenalty h Q_π R = densityPenalty h π (R.map e)`. -/
+theorem fitLaw_map_densityPenalty {R : Measure Ω} [IsProbabilityMeasure R] {e : Ω → X × Y}
+    (he : Measurable e) {π : Measure (X × Y)} [IsProbabilityMeasure π] (hπ : π ≪ R.map e) :
+    (R.fitLaw e π).map e = π ∧
+      densityPenalty h (R.fitLaw e π) R = densityPenalty h π (R.map e) := by
+  sorry
+
+include hconv hcont h1 hsl in
+/-- 7.1 `Q ↦ Q.map e` sends optimal `Q` to optimal couplings, and `Q_π` is optimal when `π` is. -/
+theorem isRegularizedOptimal_map_of_dynamic {c : X × Y → EReal} {ε : ℝ≥0} (R : Measure Ω)
+    [IsProbabilityMeasure R] {e : Ω → X × Y} (he : Measurable e) {μ : Measure X} {ν : Measure Y}
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] (lb : IntegrableSplitLowerBound c μ ν)
+    {Q : Measure Ω} (hQ : IsCoupling (Q.map e) μ ν)
+    (hopt : planCostBddBelow (Q.map e) hQ lb +
+        (ε : EReal) * ((densityPenalty h Q R : ℝ≥0∞) : EReal) =
+      dynamicRegularizedTransportCost h ε c R e μ ν lb) :
+    IsRegularizedOptimal h ε c (Q.map e) μ ν (R.map e) lb := by
+  sorry
+
+include hconv hcont h1 hsl hsc in
+/-- 7.1 For strictly convex `h` and value less than `⊤`, an optimal `Q` is unique, and `Q` is
+optimal exactly when `Q = Q_π` for an optimal coupling `π`. -/
+theorem dynamic_optimal_iff {c : X × Y → EReal} {ε : ℝ≥0} (hε : 0 < ε) (R : Measure Ω)
+    [IsProbabilityMeasure R] {e : Ω → X × Y} (he : Measurable e) {μ : Measure X} {ν : Measure Y}
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] (lb : IntegrableSplitLowerBound c μ ν)
+    (hlt : dynamicRegularizedTransportCost h ε c R e μ ν lb < ⊤) (Q : Measure Ω) :
+    (∃ hQ : IsCoupling (Q.map e) μ ν,
+        planCostBddBelow (Q.map e) hQ lb +
+            (ε : EReal) * ((densityPenalty h Q R : ℝ≥0∞) : EReal) =
+          dynamicRegularizedTransportCost h ε c R e μ ν lb) ↔
+      ∃ π : Measure (X × Y), IsRegularizedOptimal h ε c π μ ν (R.map e) lb ∧ Q = R.fitLaw e π := by
+  sorry
+
+/-- 7.1 Bridge to relative entropy: for `c ≡ 0`, `klFun` and `ε = 1`, the dynamic value is the
+coercion of `TauCeti.dynamicSchroedingerValue R e μ ν`. -/
+theorem dynamicRegularizedTransportCost_klFun (R : Measure Ω) (e : Ω → X × Y) (μ : Measure X)
+    (ν : Measure Y)
+    [IsProbabilityMeasure R] [IsProbabilityMeasure μ] [IsProbabilityMeasure ν]
+    (lb : IntegrableSplitLowerBound (fun _ : X × Y ↦ (0 : EReal)) μ ν) :
+    dynamicRegularizedTransportCost klFun 1 (fun _ ↦ 0) R e μ ν lb =
+      ((dynamicSchroedingerValue R e μ ν : ℝ≥0∞) : EReal) := by
+  sorry
+
+end Layer7
+
+/-! ## Layer 4, continued: the entropic case -/
+
+section EntropicSinkhorn
+
+variable {X Y : Type*} [MeasurableSpace X] [MeasurableSpace Y]
+
+/-- 4.3 For `klFun` and `ψ₀ = 0`, with `R = (μ ⊗ ν).withDensity (exp (-c/ε))` the Gibbs measure,
+`π_n` and `π'_n` are the half-steps of proportional fitting started from `R`:
+`π'_n = R.proportionalFitting μ ν (n + 1)` and
+`π_n = (R.proportionalFitting μ ν n).fitLaw Prod.fst μ`. -/
+theorem potentialPlan_klFun_eq_proportionalFitting {c : X × Y → ℝ} (hc : IsBoundedMeasurable c)
+    {ε : ℝ≥0} (hε : 0 < ε) {μ : Measure X} {ν : Measure Y} [IsProbabilityMeasure μ]
+    [IsProbabilityMeasure ν] (n : ℕ) :
+    potentialPlan klFun ε c μ ν (regularizedSinkhorn klFun ε c μ ν 0 n).1
+        (regularizedSinkhorn klFun ε c μ ν 0 (n + 1)).2 =
+      ((μ.prod ν).withDensity fun z ↦ ENNReal.ofReal (Real.exp (-c z / ε))).proportionalFitting μ ν
+        (n + 1) ∧
+    potentialPlan klFun ε c μ ν (regularizedSinkhorn klFun ε c μ ν 0 n).1
+        (regularizedSinkhorn klFun ε c μ ν 0 n).2 =
+      (((μ.prod ν).withDensity fun z ↦ ENNReal.ofReal (Real.exp (-c z / ε))).proportionalFitting μ ν
+        n).fitLaw Prod.fst μ := by
+  sorry
+
+end EntropicSinkhorn
+
+/-! ## Layer 1, continued: stability under varying data -/
+
+section Stability
+
+variable {X Y : Type*} [MeasurableSpace X] [MeasurableSpace Y]
+variable [TopologicalSpace X] [PolishSpace X] [BorelSpace X]
+  [TopologicalSpace Y] [PolishSpace Y] [BorelSpace Y]
+variable {h : ℝ → ℝ}
+variable (hconv : ConvexOn ℝ (Ici 0) h) (hcont : ContinuousOn h (Ici 0)) (h1 : h 1 = 0)
+  (hsl : Tendsto (fun t ↦ h t / t) atTop atTop)
+
+include hconv hcont h1 hsl in
+/-- 1.4 The lower bound under the liminf hypothesis: if along every subsequence and weakly
+convergent couplings the cost is lower semicontinuous (the liminf hypothesis, written out), then
+`C_ε(μ, ν, P) ≤ liminf C_ε(μs n, νs n, Ps n)`. -/
+theorem regularizedTransportCost_le_liminf {c : X × Y → EReal} {ε : ℝ≥0}
+    {μs : ℕ → ProbabilityMeasure X} {νs : ℕ → ProbabilityMeasure Y} {μ : ProbabilityMeasure X}
+    {ν : ProbabilityMeasure Y} {Ps : ℕ → ProbabilityMeasure (X × Y)}
+    {P : ProbabilityMeasure (X × Y)}
+    (hμ : Tendsto μs atTop (𝓝 μ)) (hν : Tendsto νs atTop (𝓝 ν)) (hP : Tendsto Ps atTop (𝓝 P))
+    (lbs : ∀ n, IntegrableSplitLowerBound c (μs n : Measure X) (νs n : Measure Y))
+    (lb : IntegrableSplitLowerBound c (μ : Measure X) (ν : Measure Y))
+    (hliminf : ∀ (k : ℕ → ℕ), StrictMono k → ∀ (πs : ℕ → ProbabilityMeasure (X × Y))
+      (hπs : ∀ j, IsCoupling (πs j : Measure (X × Y)) (μs (k j)) (νs (k j)))
+      (π : ProbabilityMeasure (X × Y)) (hπ : IsCoupling (π : Measure (X × Y)) μ ν),
+      Tendsto πs atTop (𝓝 π) →
+        planCostBddBelow (π : Measure (X × Y)) hπ lb ≤
+          liminf (fun j ↦ planCostBddBelow (πs j : Measure (X × Y)) (hπs j) (lbs (k j))) atTop) :
+    regularizedTransportCost h ε c μ ν (P : Measure (X × Y)) lb ≤
+      liminf (fun n ↦ regularizedTransportCost h ε c (μs n : Measure X) (νs n : Measure Y)
+        (Ps n : Measure (X × Y)) (lbs n)) atTop := by
+  sorry
+
+end Stability
+
+/-! ## Layer 6: quadratic regularization -/
+
+section Layer6
+
+variable {X Y : Type*} [MeasurableSpace X] [MeasurableSpace Y]
+variable [TopologicalSpace X] [PolishSpace X] [BorelSpace X]
+  [TopologicalSpace Y] [PolishSpace Y] [BorelSpace Y]
+variable {μ μ' : Measure X} {ν ν' : Measure Y} [IsProbabilityMeasure μ] [IsProbabilityMeasure μ']
+  [IsProbabilityMeasure ν] [IsProbabilityMeasure ν']
+  {c : X × Y → ℝ} {ε : ℝ≥0}
+  (hμμ' : μ ≪ μ') (hμ'μ : μ' ≪ μ) (hν : ν ≪ ν') (hν' : ν' ≪ ν)
+  (hdμ : MemLp (fun x ↦ (μ.rnDeriv μ' x).toReal) 2 μ')
+  (hdμinv : MemLp (fun x ↦ ((μ.rnDeriv μ' x).toReal)⁻¹) ⊤ μ')
+  (hdν : MemLp (fun y ↦ (ν.rnDeriv ν' y).toReal) 2 ν')
+  (hdνinv : MemLp (fun y ↦ ((ν.rnDeriv ν' y).toReal)⁻¹) ⊤ ν')
+  (hcm : Measurable c) (hc2 : MemLp c 2 (μ'.prod ν'))
+  (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν)
+  (hlb1 : Integrable lb.fst μ') (hlb2 : Integrable lb.snd ν')
+
+include hμμ' hμ'μ hν hν' hdμ hdμinv hdν hdνinv hcm hc2 hlb1 hlb2 in
+/-- 6.1 Weak duality: for `f ∈ L¹(μ)`, `g ∈ L¹(ν)` and every coupling `π`,
+`quadraticDualValue ε c μ ν μ' ν' f g ≤ ∫ c dπ + ε densityPenalty quadPenalty π (μ' ⊗ ν') + ε/2`. -/
+theorem quadraticDualValue_le_objective (hε : 0 < ε) {f : X → ℝ} {g : Y → ℝ}
+    (hf : Integrable f μ) (hg : Integrable g ν) {π : Measure (X × Y)} (hπ : IsCoupling π μ ν) :
+    quadraticDualValue ε c μ ν μ' ν' f g ≤
+      planCostBddBelow π hπ lb +
+        (ε : EReal) * ((densityPenalty quadPenalty π (μ'.prod ν') : ℝ≥0∞) : EReal) +
+        ((ε / 2 : ℝ) : EReal) := by
+  sorry
+
+include hμμ' hμ'μ hν hν' hdμ hdμinv hdν hdνinv hcm hc2 hlb1 hlb2 in
+/-- 6.1 The identity with `regularizedDualValue quadPenalty` for bounded `f`, `g`, `c`: the
+`quadraticDualValue` at `(f, g)` is the `regularizedDualValue` at `(f - ε/2, g - ε/2)` plus `ε/2`,
+for the product reference `μ ⊗ ν`. -/
+theorem quadraticDualValue_eq_regularizedDualValue (hε : 0 < ε) (hcb : IsBoundedMeasurable c)
+    {f : X → ℝ} {g : Y → ℝ} (hf : IsBoundedMeasurable f) (hg : IsBoundedMeasurable g) :
+    quadraticDualValue ε c μ ν μ ν f g =
+      ((regularizedDualValue quadPenalty ε c μ ν (fun x ↦ f x - ε / 2) (fun y ↦ g y - ε / 2) +
+        ε / 2 : ℝ) : EReal) := by
+  sorry
+
+include hμμ' hμ'μ hν hν' hdμ hdμinv hdν hdνinv hcm hc2 hlb1 hlb2 in
+/-- 6.1 Strong duality (Nutz, Theorem 2.2, with the general `ε` of Remark 2.3):
+`C_ε + ε/2 = ⨆ (f, g), quadraticDualValue ε c μ ν μ' ν' f g` over `f ∈ L¹(μ)`, `g ∈ L¹(ν)`. -/
+theorem regularizedTransportCost_quad_eq_iSup (hε : 0 < ε) :
+    regularizedTransportCost quadPenalty ε (fun z ↦ (c z : EReal)) μ ν (μ'.prod ν') lb +
+        ((ε / 2 : ℝ) : EReal) =
+      ⨆ (f : X → ℝ) (_ : Integrable f μ) (g : Y → ℝ) (_ : Integrable g ν),
+        quadraticDualValue ε c μ ν μ' ν' f g := by
+  sorry
+
+include hμμ' hμ'μ hν hν' hdμ hdμinv hdν hdνinv hcm hc2 hlb1 hlb2 in
+/-- 6.1 Existence of measurable potentials attaining the dual supremum. -/
+theorem exists_quadratic_potentials (hε : 0 < ε) :
+    ∃ (f : X → ℝ) (g : Y → ℝ), Measurable f ∧ Measurable g ∧ Integrable f μ ∧ Integrable g ν ∧
+      quadraticDualValue ε c μ ν μ' ν' f g =
+        regularizedTransportCost quadPenalty ε (fun z ↦ (c z : EReal)) μ ν (μ'.prod ν') lb +
+          ((ε / 2 : ℝ) : EReal) := by
+  sorry
+
+include hμμ' hμ'μ hν hν' hdμ hdμinv hdν hdνinv hcm hc2 hlb1 hlb2 in
+/-- 6.1 For measurable `f`, `g` the following are equivalent: `(f ⊕ g - c)₊/ε` is the density of
+some coupling, and `(f, g)` satisfies the two marginal equations almost everywhere (Nutz,
+Theorem 2.2; the other equivalent conditions of the README are not restated). -/
+theorem marginal_equations_iff (hε : 0 < ε) {f : X → ℝ} {g : Y → ℝ} (hf : Measurable f)
+    (hg : Measurable g) :
+    (∃ π : Measure (X × Y), IsCoupling π μ ν ∧
+        π = (μ'.prod ν').withDensity fun z ↦ ENNReal.ofReal (max (f z.1 + g z.2 - c z) 0 / ε)) ↔
+      ((∀ᵐ x ∂μ', ∫ y, max (f x + g y - c (x, y)) 0 ∂ν' = ε * (μ.rnDeriv μ' x).toReal) ∧
+        ∀ᵐ y ∂ν', ∫ x, max (f x + g y - c (x, y)) 0 ∂μ' = ε * (ν.rnDeriv ν' y).toReal) := by
+  sorry
+
+end Layer6
+
+end TauCetiRoadmap.RegularizedOptimalTransport
