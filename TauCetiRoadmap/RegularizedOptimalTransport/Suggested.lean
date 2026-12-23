@@ -2149,6 +2149,128 @@ theorem quadraticGradientAscent_eq_gradientDescent {μ : Measure X} {ν : Measur
 
 end FirstOrder
 
+
+/-! ### 9.5 The quadratic transform in closed form -/
+
+/-- 9.5 The formula: for `μ` a probability measure, `c` measurable with `|c| ≤ M`, `φ` bounded
+measurable and `ε > 0`, the transform `T(y)` of `quadPenalty` is the least value of
+`μ(A)⁻¹ ∫_A (c(x, y) - φ(x)) dμ(x) + ε (μ(A)⁻¹ - 1)` over measurable `A` with `μ(A) > 0`, attained
+at `A_y = {x | c(x, y) - φ(x) < T(y) + ε}`. -/
+theorem isLeast_regularizedTransform_quadPenalty {c : X × Y → ℝ} (hc : IsBoundedMeasurable c)
+    {ε : ℝ≥0} (hε : 0 < ε) {μ : Measure X} [IsProbabilityMeasure μ] {φ : X → ℝ}
+    (hφ : IsBoundedMeasurable φ) (y : Y) :
+    IsLeast {v : ℝ | ∃ A : Set X, MeasurableSet A ∧ μ A ≠ 0 ∧
+        v = ((μ A).toReal)⁻¹ * ∫ x in A, (c (x, y) - φ x) ∂μ + ε * (((μ A).toReal)⁻¹ - 1)}
+      (regularizedTransform quadPenalty ε c μ φ y) ∧
+    μ {x | c (x, y) - φ x < regularizedTransform quadPenalty ε c μ φ y + ε} ≠ 0 ∧
+    regularizedTransform quadPenalty ε c μ φ y =
+      ((μ {x | c (x, y) - φ x < regularizedTransform quadPenalty ε c μ φ y + ε}).toReal)⁻¹ *
+          ∫ x in {x | c (x, y) - φ x < regularizedTransform quadPenalty ε c μ φ y + ε},
+            (c (x, y) - φ x) ∂μ +
+        ε * (((μ {x | c (x, y) - φ x <
+          regularizedTransform quadPenalty ε c μ φ y + ε}).toReal)⁻¹ - 1) := by
+  sorry
+
+/-- 9.5 Bounds and monotonicity: `essInf (c(·, y) - φ) ≤ T(y) ≤ ∫ (c(x, y) - φ(x)) dμ(x)`; `T(y)`
+is concave in `φ` on bounded measurable functions; it is nondecreasing in `ε > 0`; and it tends to
+the `μ`-essential infimum `essInf (c(·, y) - φ) μ` as `ε ↓ 0`. -/
+theorem regularizedTransform_quadPenalty_bounds {c : X × Y → ℝ} (hc : IsBoundedMeasurable c)
+    {μ : Measure X} [IsProbabilityMeasure μ] (y : Y) :
+    (∀ ε : ℝ≥0, 0 < ε → ∀ φ : X → ℝ, IsBoundedMeasurable φ →
+      essInf (fun x ↦ c (x, y) - φ x) μ ≤ regularizedTransform quadPenalty ε c μ φ y ∧
+        regularizedTransform quadPenalty ε c μ φ y ≤ ∫ x, (c (x, y) - φ x) ∂μ) ∧
+    (∀ ε : ℝ≥0, 0 < ε →
+      ConcaveOn ℝ {φ : X → ℝ | IsBoundedMeasurable φ}
+        fun φ ↦ regularizedTransform quadPenalty ε c μ φ y) ∧
+    ∀ φ : X → ℝ, IsBoundedMeasurable φ →
+      MonotoneOn (fun ε : ℝ≥0 ↦ regularizedTransform quadPenalty ε c μ φ y) (Ioi 0) ∧
+        Tendsto (fun ε : ℝ≥0 ↦ regularizedTransform quadPenalty ε c μ φ y) (𝓝[>] 0)
+          (𝓝 (essInf (fun x ↦ c (x, y) - φ x) μ)) := by
+  sorry
+
+/-- 9.5 Finite spaces: for positive weights `a` of mass `1`, `v_i = C_ij - f_i` and
+`t(I) = a(I)⁻¹ ∑_{i ∈ I} a_i v_i + ε (a(I)⁻¹ - 1)`, the transform is `min_s t(L_s)` over the
+sublevel sets `L_s = {i | v_i ≤ v_s}`; the minimum is attained at every `s` with `G(v_s) < ε` and
+`G(v_{s'}) ≥ ε` whenever `v_{s'} > v_s`, `G(u) = ∑ a_i (u - v_i)₊`, and such an `s` exists. -/
+theorem regularizedTransform_quadPenalty_finite [Nonempty ι] {ε : ℝ≥0} (hε : 0 < ε)
+    (C : _root_.Matrix ι κ ℝ) {a : ι → ℝ} (ha : ∀ i, 0 < a i) (ha1 : ∑ i, a i = 1) (f : ι → ℝ)
+    (j : κ) :
+    let v : ι → ℝ := fun i ↦ C i j - f i
+    let L : ι → Finset ι := fun s ↦ Finset.univ.filter fun i ↦ v i ≤ v s
+    let t : ι → ℝ := fun s ↦ (∑ i ∈ L s, a i)⁻¹ * ∑ i ∈ L s, a i * v i +
+      ε * ((∑ i ∈ L s, a i)⁻¹ - 1)
+    let G : ℝ → ℝ := fun u ↦ ∑ i, a i * max (u - v i) 0
+    regularizedTransform quadPenalty ε (fun z : ι × κ ↦ C z.1 z.2) (weightMeasure a) f j =
+        Finset.univ.inf' Finset.univ_nonempty t ∧
+      (∀ s, G (v s) < ε → (∀ s', v s < v s' → (ε : ℝ) ≤ G (v s')) →
+        regularizedTransform quadPenalty ε (fun z : ι × κ ↦ C z.1 z.2) (weightMeasure a) f j =
+          t s) ∧
+      ∃ s, G (v s) < ε ∧ ∀ s', v s < v s' → (ε : ℝ) ≤ G (v s') := by
+  sorry
+
+/-! ### 9.6 The semi-dual of the finite problem -/
+
+include hconv hcont h1 hsl hsc hdiff in
+/-- 9.6 The semi-dual objective is the maximum of `g ↦ regularizedDualObjective h ε C a b f g`,
+attained only at `g = T f`. -/
+theorem regularizedDualObjective_le_regularizedSemiDualObjective {ε : ℝ≥0} (hε : 0 < ε)
+    (C : _root_.Matrix ι κ ℝ) {a : ι → ℝ} {b : κ → ℝ} (ha : ∀ i, 0 < a i) (hb : ∀ j, 0 < b j)
+    (ha1 : ∑ i, a i = 1) (hb1 : ∑ j, b j = 1) (f : ι → ℝ) (g : κ → ℝ) :
+    Matrix.regularizedDualObjective h ε C a b f g ≤
+        Matrix.regularizedSemiDualObjective h ε C a b f ∧
+      (Matrix.regularizedDualObjective h ε C a b f g =
+          Matrix.regularizedSemiDualObjective h ε C a b f ↔
+        g = fun j ↦ sInf {t : ℝ | 1 ≤ ∑ i, a i * penaltyConjDeriv h ((f i + t - C i j) / ε)}) := by
+  sorry
+
+include hconv hcont h1 hsl hsc hdiff in
+/-- 9.6 The semi-dual objective is invariant under `f ↦ f + s` and concave. -/
+theorem regularizedSemiDualObjective_add_const_and_concave {ε : ℝ≥0} (hε : 0 < ε)
+    (C : _root_.Matrix ι κ ℝ) {a : ι → ℝ} {b : κ → ℝ} (ha : ∀ i, 0 < a i) (hb : ∀ j, 0 < b j)
+    (ha1 : ∑ i, a i = 1) (hb1 : ∑ j, b j = 1) :
+    (∀ (f : ι → ℝ) (s : ℝ), Matrix.regularizedSemiDualObjective h ε C a b (fun i ↦ f i + s) =
+      Matrix.regularizedSemiDualObjective h ε C a b f) ∧
+    ConcaveOn ℝ univ (Matrix.regularizedSemiDualObjective h ε C a b) := by
+  sorry
+
+include hconv hcont h1 hsl hsc hdiff in
+/-- 9.6 The semi-dual objective is at most `regularizedValue h ε C a b`, with equality exactly
+when `(f, T f)` maximizes the finite dual objective (is a pair of potentials, §3.5). -/
+theorem regularizedSemiDualObjective_le_regularizedValue {ε : ℝ≥0} (hε : 0 < ε)
+    (C : _root_.Matrix ι κ ℝ) {a : ι → ℝ} {b : κ → ℝ} (ha : ∀ i, 0 < a i) (hb : ∀ j, 0 < b j)
+    (ha1 : ∑ i, a i = 1) (hb1 : ∑ j, b j = 1) (f : ι → ℝ) :
+    Matrix.regularizedSemiDualObjective h ε C a b f ≤ Matrix.regularizedValue h ε C a b ∧
+      (Matrix.regularizedSemiDualObjective h ε C a b f = Matrix.regularizedValue h ε C a b ↔
+        ∀ f' g', Matrix.regularizedDualObjective h ε C a b f' g' ≤
+          Matrix.regularizedDualObjective h ε C a b f
+            fun j ↦ sInf {t : ℝ | 1 ≤ ∑ i, a i * penaltyConjDeriv h ((f i + t - C i j) / ε)}) := by
+  sorry
+
+include hconv hcont h1 hsl hsc hdiff in
+/-- 9.6 The semi-dual objective is differentiable, with partial derivatives
+`a_i (1 - ∑_j b_j (h*)'((f_i + (T f)_j - C_ij)/ε))` (Danskin's theorem for a unique maximizer). The
+derivative is written as a combination of the coordinate projections. -/
+theorem hasFDerivAt_regularizedSemiDualObjective {ε : ℝ≥0} (hε : 0 < ε)
+    (C : _root_.Matrix ι κ ℝ) {a : ι → ℝ} {b : κ → ℝ} (ha : ∀ i, 0 < a i) (hb : ∀ j, 0 < b j)
+    (ha1 : ∑ i, a i = 1) (hb1 : ∑ j, b j = 1) (f : ι → ℝ) :
+    let T : κ → ℝ := fun j ↦
+      sInf {t : ℝ | 1 ≤ ∑ i, a i * penaltyConjDeriv h ((f i + t - C i j) / ε)}
+    HasFDerivAt (Matrix.regularizedSemiDualObjective h ε C a b)
+      (∑ i, (a i * (1 - ∑ j, b j * penaltyConjDeriv h ((f i + T j - C i j) / ε))) •
+        ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : ι ↦ ℝ) i) f := by
+  sorry
+
+/-- 9.6 For `klFun`, `(T f)_j = -ε log ∑_i a_i exp((f_i - C_ij)/ε)` and the semi-dual objective
+is `∑_i a_i f_i + ∑_j b_j (T f)_j`. -/
+theorem regularizedSemiDualObjective_klFun {ε : ℝ≥0} (hε : 0 < ε) (C : _root_.Matrix ι κ ℝ)
+    {a : ι → ℝ} {b : κ → ℝ} (ha : ∀ i, 0 < a i) (hb : ∀ j, 0 < b j) (ha1 : ∑ i, a i = 1)
+    (hb1 : ∑ j, b j = 1) (f : ι → ℝ) :
+    (∀ j, sInf {t : ℝ | 1 ≤ ∑ i, a i * penaltyConjDeriv klFun ((f i + t - C i j) / ε)} =
+      -ε * Real.log (∑ i, a i * Real.exp ((f i - C i j) / ε))) ∧
+    Matrix.regularizedSemiDualObjective klFun ε C a b f =
+      ∑ i, a i * f i + ∑ j, b j * (-ε * Real.log (∑ i, a i * Real.exp ((f i - C i j) / ε))) := by
+  sorry
+
 end Layer9
 
 
