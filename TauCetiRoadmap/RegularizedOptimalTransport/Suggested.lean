@@ -17,6 +17,14 @@ import TauCeti.MeasureTheory.OptimalTransport.Entropic.ZeroTemperature
 import TauCeti.MeasureTheory.OptimalTransport.ProportionalFitting
 import TauCeti.MeasureTheory.OptimalTransport.Stability
 import TauCeti.Topology.Semicontinuity.GammaConvergence
+import TauCeti.MeasureTheory.OptimalTransport.Wasserstein.Basic
+import TauCeti.Probability.Process.EmpiricalMeasure
+import TauCeti.Probability.Concentration.EfronStein
+import TauCeti.Probability.McDiarmid.Basic
+import TauCeti.Probability.McDiarmid.Independent
+import TauCeti.Analysis.Convex.Polyhedron.Extreme
+import TauCeti.Analysis.Convex.MinkowskiCaratheodory
+import TauCetiRoadmap.FirstOrderOptimization.Suggested
 
 /-!
 # Regularized optimal transport: target signatures
@@ -1191,6 +1199,86 @@ end Gradient
 
 end Layer3
 
+/-! ### 3.5 The finite dual objective -/
+
+section Layer3Dual
+
+variable {ι κ : Type*} [Fintype ι] [Fintype κ]
+
+/-- 3.5 The finite dual objective, the README's body verbatim:
+`∑ a_i f_i + ∑ b_j g_j - ε ∑ a_i b_j h*((f_i + g_j - C_ij)/ε)`. -/
+def Matrix.regularizedDualObjective (h : ℝ → ℝ) (ε : ℝ≥0) (C : _root_.Matrix ι κ ℝ) (a : ι → ℝ)
+    (b : κ → ℝ) (f : ι → ℝ) (g : κ → ℝ) : ℝ :=
+  ∑ i, a i * f i + ∑ j, b j * g j -
+    ε * ∑ i, ∑ j, a i * b j * penaltyConj h ((f i + g j - C i j) / ε)
+
+variable [MeasurableSpace ι] [MeasurableSingletonClass ι] [MeasurableSpace κ]
+  [MeasurableSingletonClass κ]
+variable {h : ℝ → ℝ}
+variable (hconv : ConvexOn ℝ (Ici 0) h) (hcont : ContinuousOn h (Ici 0)) (h1 : h 1 = 0)
+  (hsl : Tendsto (fun t ↦ h t / t) atTop atTop)
+  (hsc : StrictConvexOn ℝ (Ici 0) h) (hdiff : ∀ t, 0 < t → DifferentiableAt ℝ h t)
+
+include hconv hcont h1 hsl in
+/-- 3.5 Bridge: for positive weights of mass `1`, the finite dual objective is the dual value of
+§2.1 for the measures of weights `a`, `b` and the cost `(i, j) ↦ C_ij`. -/
+theorem regularizedDualObjective_eq_regularizedDualValue {ε : ℝ≥0} (hε : 0 < ε)
+    (C : _root_.Matrix ι κ ℝ) {a : ι → ℝ} {b : κ → ℝ} (ha : ∀ i, 0 < a i) (hb : ∀ j, 0 < b j)
+    (ha1 : ∑ i, a i = 1) (hb1 : ∑ j, b j = 1) (f : ι → ℝ) (g : κ → ℝ) :
+    Matrix.regularizedDualObjective h ε C a b f g =
+      regularizedDualValue h ε (fun z : ι × κ ↦ C z.1 z.2) (weightMeasure a) (weightMeasure b)
+        f g := by
+  sorry
+
+include hconv hcont h1 hsl in
+/-- 3.5 Invariance under the gauge `(f + s, g - s)`. -/
+theorem regularizedDualObjective_gauge {ε : ℝ≥0} (hε : 0 < ε) (C : _root_.Matrix ι κ ℝ)
+    {a : ι → ℝ} {b : κ → ℝ} (ha : ∀ i, 0 < a i) (hb : ∀ j, 0 < b j) (ha1 : ∑ i, a i = 1)
+    (hb1 : ∑ j, b j = 1) (f : ι → ℝ) (g : κ → ℝ) (s : ℝ) :
+    Matrix.regularizedDualObjective h ε C a b (fun i ↦ f i + s) (fun j ↦ g j - s) =
+      Matrix.regularizedDualObjective h ε C a b f g := by
+  sorry
+
+include hconv hcont h1 hsl in
+/-- 3.5 The finite dual objective is concave in `(f, g)`. -/
+theorem concaveOn_regularizedDualObjective {ε : ℝ≥0} (hε : 0 < ε) (C : _root_.Matrix ι κ ℝ)
+    {a : ι → ℝ} {b : κ → ℝ} (ha : ∀ i, 0 < a i) (hb : ∀ j, 0 < b j) (ha1 : ∑ i, a i = 1)
+    (hb1 : ∑ j, b j = 1) :
+    ConcaveOn ℝ univ fun p : (ι → ℝ) × (κ → ℝ) ↦
+      Matrix.regularizedDualObjective h ε C a b p.1 p.2 := by
+  sorry
+
+include hconv hcont h1 hsl in
+/-- 3.5 Weak duality: the finite dual objective is at most the objective of every plan in the
+polytope (Fenchel–Young). -/
+theorem regularizedDualObjective_le_regularizedObjective {ε : ℝ≥0} (hε : 0 < ε)
+    (C : _root_.Matrix ι κ ℝ) {a : ι → ℝ} {b : κ → ℝ} (ha : ∀ i, 0 < a i) (hb : ∀ j, 0 < b j)
+    (ha1 : ∑ i, a i = 1) (hb1 : ∑ j, b j = 1) (f : ι → ℝ) (g : κ → ℝ)
+    {π : _root_.Matrix ι κ ℝ} (hπ : π ∈ _root_.Matrix.transportPolytope a b) :
+    Matrix.regularizedDualObjective h ε C a b f g ≤ Matrix.regularizedObjective h ε C a b π := by
+  sorry
+
+include hconv hcont h1 hsl hsc hdiff in
+/-- 3.5 For regular `h`, `(f, g)` maximizes the finite dual objective exactly when the matrix
+`a_i b_j (h*)'((f_i + g_j - C_ij)/ε)` is the minimizer `π*(C)` of §3.1, and the maximum is
+`regularizedValue h ε C a b`. (The README's third equivalent condition, the vanishing of the
+partial derivatives, is not restated.) -/
+theorem isMaxOn_regularizedDualObjective_iff {ε : ℝ≥0} (hε : 0 < ε) (C : _root_.Matrix ι κ ℝ)
+    {a : ι → ℝ} {b : κ → ℝ} (ha : ∀ i, 0 < a i) (hb : ∀ j, 0 < b j) (ha1 : ∑ i, a i = 1)
+    (hb1 : ∑ j, b j = 1) (f : ι → ℝ) (g : κ → ℝ) :
+    ((∀ f' g', Matrix.regularizedDualObjective h ε C a b f' g' ≤
+        Matrix.regularizedDualObjective h ε C a b f g) ↔
+      ((fun i j ↦ a i * b j * penaltyConjDeriv h ((f i + g j - C i j) / ε)) ∈
+          _root_.Matrix.transportPolytope a b ∧
+        Matrix.regularizedObjective h ε C a b
+            (fun i j ↦ a i * b j * penaltyConjDeriv h ((f i + g j - C i j) / ε)) =
+          Matrix.regularizedValue h ε C a b)) ∧
+    ⨆ p : (ι → ℝ) × (κ → ℝ), Matrix.regularizedDualObjective h ε C a b p.1 p.2 =
+      Matrix.regularizedValue h ε C a b := by
+  sorry
+
+end Layer3Dual
+
 /-! ## Layer 4: the generalized Sinkhorn algorithm -/
 
 section Layer4
@@ -1490,6 +1578,78 @@ end Polish
 
 end Layer5
 
+/-! ## Layer 5, continued: block products and rates -/
+
+section Layer5Rates
+
+variable {X Y : Type*} [MeasurableSpace X] [MeasurableSpace Y]
+
+/-- 5.5 The block product of a coupling `σ` for a finite family of cells `C`, the README's body
+verbatim: on each cell, `σ` is replaced by `σ (C k)` times the product of the two marginals of
+the conditional law `ProbabilityTheory.cond σ (C k)` (the zero measure when `σ (C k) = 0`). -/
+def blockProduct {κ : Type*} [Fintype κ] (σ : Measure (X × Y)) (C : κ → Set (X × Y)) :
+    Measure (X × Y) :=
+  ∑ k, σ (C k) •
+    ((ProbabilityTheory.cond σ (C k)).map Prod.fst).prod
+      ((ProbabilityTheory.cond σ (C k)).map Prod.snd)
+
+variable {h : ℝ → ℝ}
+variable (hconv : ConvexOn ℝ (Ici 0) h) (hcont : ContinuousOn h (Ici 0)) (h1 : h 1 = 0)
+  (hsl : Tendsto (fun t ↦ h t / t) atTop atTop)
+
+/-- 5.5 The block product of a coupling for a finite measurable partition is a coupling. The
+partition is written as three hypotheses: measurable cells, pairwise disjoint, covering. -/
+theorem isCoupling_blockProduct {κ : Type*} [Fintype κ] {μ : Measure X} {ν : Measure Y}
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] {σ : Measure (X × Y)}
+    (hσ : IsCoupling σ μ ν) {C : κ → Set (X × Y)} (hC : ∀ k, MeasurableSet (C k))
+    (hdisj : Pairwise (Function.onFun Disjoint C)) (hcov : ⋃ k, C k = univ) :
+    IsCoupling (blockProduct σ C) μ ν := by
+  sorry
+
+include hconv hcont h1 in
+/-- 5.5 The penalty of the block product is at most
+`I_h(w) = ∑_k (w_k² h(1/w_k) + w_k (1 - w_k) h(0))`, `w_k = σ(C_k)`, written out; a term with
+`w_k = 0` is `0` because `0 ^ 2 * h (1 / 0) = 0` in Lean. -/
+theorem densityPenalty_blockProduct_le {κ : Type*} [Fintype κ] {μ : Measure X} {ν : Measure Y}
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] {σ : Measure (X × Y)}
+    (hσ : IsCoupling σ μ ν) {C : κ → Set (X × Y)} (hC : ∀ k, MeasurableSet (C k))
+    (hdisj : Pairwise (Function.onFun Disjoint C)) (hcov : ⋃ k, C k = univ) :
+    densityPenalty h (blockProduct σ C) (μ.prod ν) ≤
+      ENNReal.ofReal (∑ k, ((σ (C k)).toReal ^ 2 * h (1 / (σ (C k)).toReal) +
+        (σ (C k)).toReal * (1 - (σ (C k)).toReal) * h 0)) := by
+  sorry
+
+/-- 5.5 `I_h(w) = (K - 1)/2` for `quadPenalty`, `K` the number of positive weights. -/
+theorem sum_quadPenalty_blockWeights {κ : Type*} [Fintype κ] {w : κ → ℝ} (hw : ∀ k, 0 ≤ w k)
+    (hw1 : ∑ k, w k = 1) :
+    ∑ k, (w k ^ 2 * quadPenalty (1 / w k) + w k * (1 - w k) * quadPenalty 0) =
+      (((Finset.univ.filter fun k ↦ 0 < w k).card : ℝ) - 1) / 2 := by
+  sorry
+
+/-- 5.5 `I_h(w) = ∑_k w_k log(1/w_k) ≤ log K` for `klFun`. -/
+theorem sum_klFun_blockWeights {κ : Type*} [Fintype κ] {w : κ → ℝ} (hw : ∀ k, 0 ≤ w k)
+    (hw1 : ∑ k, w k = 1) :
+    ∑ k, (w k ^ 2 * klFun (1 / w k) + w k * (1 - w k) * klFun 0) =
+        ∑ k, w k * Real.log (1 / w k) ∧
+      ∑ k, w k * Real.log (1 / w k) ≤
+        Real.log ((Finset.univ.filter fun k ↦ 0 < w k).card : ℝ) := by
+  sorry
+
+/-- 5.5 For the cells `X ×ˢ B j` of a finite measurable partition of `Y` with cell map `q`
+(`B j = q ⁻¹' {j}`), the block product is the block approximation of §5.2 taken in the second
+variable, `(μ ⊗ ν).fitLaw (Prod.map id q) (σ.map (Prod.map id q))`, and its weights are
+`ν (B j)`. -/
+theorem blockProduct_prod_eq_fitLaw {ι : Type*} [Fintype ι] [MeasurableSpace ι]
+    [MeasurableSingletonClass ι] {μ : Measure X} {ν : Measure Y} [IsProbabilityMeasure μ]
+    [IsProbabilityMeasure ν] {σ : Measure (X × Y)} (hσ : IsCoupling σ μ ν) {q : Y → ι}
+    (hq : Measurable q) :
+    blockProduct σ (fun j ↦ univ ×ˢ (q ⁻¹' {j})) =
+        (μ.prod ν).fitLaw (Prod.map id q) (σ.map (Prod.map id q)) ∧
+      ∀ j, σ (univ ×ˢ (q ⁻¹' {j})) = ν (q ⁻¹' {j}) := by
+  sorry
+
+end Layer5Rates
+
 /-! ## Layer 7: path-space formulation -/
 
 section Layer7
@@ -1700,5 +1860,342 @@ theorem marginal_equations_iff (hε : 0 < ε) {f : X → ℝ} {g : Y → ℝ} (h
   sorry
 
 end Layer6
+
+/-! ## Layer 8: quadratic regularization on Euclidean space -/
+
+section Layer8
+
+variable {X Y : Type*} [MeasurableSpace X] [MeasurableSpace Y]
+
+/-- 8.2 The dual gradient of quadratic regularization (PL paper, (9)): the pair
+`x ↦ 1 - (1/ε) ∫ (f x + g y - c (x, y))₊ dν(y)` and `y ↦ 1 - (1/ε) ∫ (f x + g y - c (x, y))₊ dμ(x)`,
+with the positive part written `max · 0` as in `quadraticDualValue`. -/
+def quadraticDualGradient (ε : ℝ≥0) (c : X × Y → ℝ) (μ : Measure X) (ν : Measure Y)
+    (f : X → ℝ) (g : Y → ℝ) : (X → ℝ) × (Y → ℝ) :=
+  (fun x ↦ 1 - (1 / (ε : ℝ)) * ∫ y, max (f x + g y - c (x, y)) 0 ∂ν,
+    fun y ↦ 1 - (1 / (ε : ℝ)) * ∫ x, max (f x + g y - c (x, y)) 0 ∂μ)
+
+end Layer8
+
+/-! ## Layer 9: algorithms for quadratic regularization -/
+
+section Layer9
+
+variable {X Y : Type*} [MeasurableSpace X] [MeasurableSpace Y]
+
+/-- 9.1 Gradient ascent for quadratic regularization (PL paper, (14)):
+`(f_{n+1}, g_{n+1}) = (f_n, g_n) + η · quadraticDualGradient ε c μ ν f_n g_n`. -/
+def quadraticGradientAscent (ε : ℝ≥0) (c : X × Y → ℝ) (μ : Measure X) (ν : Measure Y) (η : ℝ)
+    (f₀ : X → ℝ) (g₀ : Y → ℝ) : ℕ → (X → ℝ) × (Y → ℝ)
+  | 0 => (f₀, g₀)
+  | n + 1 =>
+    quadraticGradientAscent ε c μ ν η f₀ g₀ n +
+      η • quadraticDualGradient ε c μ ν (quadraticGradientAscent ε c μ ν η f₀ g₀ n).1
+        (quadraticGradientAscent ε c μ ν η f₀ g₀ n).2
+
+/-- 9.3 Coordinate gradient ascent for quadratic regularization (PL paper, (20)):
+`f_{n+1} = f_n + η D₁Γ(f_n, g_n)`, then `g_{n+1} = g_n + η D₂Γ(f_{n+1}, g_n)`, with the new first
+component in the second update. -/
+def quadraticCoordinateGradientAscent (ε : ℝ≥0) (c : X × Y → ℝ) (μ : Measure X) (ν : Measure Y)
+    (η : ℝ) (f₀ : X → ℝ) (g₀ : Y → ℝ) : ℕ → (X → ℝ) × (Y → ℝ)
+  | 0 => (f₀, g₀)
+  | n + 1 =>
+    let p := quadraticCoordinateGradientAscent ε c μ ν η f₀ g₀ n
+    let f' := p.1 + η • (quadraticDualGradient ε c μ ν p.1 p.2).1
+    (f', p.2 + η • (quadraticDualGradient ε c μ ν f' p.2).2)
+
+variable {ι κ : Type*} [Fintype ι] [Fintype κ]
+
+/-- 9.6 The semi-dual objective of the finite problem,
+`regularizedDualObjective h ε C a b f (T f)`. The README defines `(T f)_j` as the root `t` of
+`∑ a_i (h*)'((f_i + t - C_ij)/ε) = 1` and pins no body; as for `regularizedTransform`, the body
+here is the least `t` with `1 ≤ ∑ a_i (h*)'((f_i + t - C_ij)/ε)`, which is that root for regular
+`h`, `ε > 0` and positive weights of mass `1` (`regularizedSemiDualObjective_transform_eq`). -/
+def Matrix.regularizedSemiDualObjective (h : ℝ → ℝ) (ε : ℝ≥0) (C : _root_.Matrix ι κ ℝ)
+    (a : ι → ℝ) (b : κ → ℝ) (f : ι → ℝ) : ℝ :=
+  Matrix.regularizedDualObjective h ε C a b f fun j ↦
+    sInf {t : ℝ | 1 ≤ ∑ i, a i * penaltyConjDeriv h ((f i + t - C i j) / ε)}
+
+
+variable [MeasurableSpace ι] [MeasurableSingletonClass ι] [MeasurableSpace κ]
+  [MeasurableSingletonClass κ]
+variable {h : ℝ → ℝ}
+variable (hconv : ConvexOn ℝ (Ici 0) h) (hcont : ContinuousOn h (Ici 0)) (h1 : h 1 = 0)
+  (hsl : Tendsto (fun t ↦ h t / t) atTop atTop)
+  (hsc : StrictConvexOn ℝ (Ici 0) h) (hdiff : ∀ t, 0 < t → DifferentiableAt ℝ h t)
+
+include hconv hcont h1 hsl hsc hdiff in
+/-- 9.6 The inner function of `regularizedSemiDualObjective` is the transform of §2.2 for the
+measure of weights `a`, and the root of `∑ a_i (h*)'((f_i + t - C_ij)/ε) = 1`. -/
+theorem regularizedSemiDualObjective_transform_eq {ε : ℝ≥0} (hε : 0 < ε)
+    (C : _root_.Matrix ι κ ℝ) {a : ι → ℝ} (ha : ∀ i, 0 < a i) (ha1 : ∑ i, a i = 1) (f : ι → ℝ)
+    (j : κ) :
+    sInf {t : ℝ | 1 ≤ ∑ i, a i * penaltyConjDeriv h ((f i + t - C i j) / ε)} =
+        regularizedTransform h ε (fun z : ι × κ ↦ C z.1 z.2) (weightMeasure a) f j ∧
+      ∑ i, a i * penaltyConjDeriv h
+          ((f i + sInf {t : ℝ | 1 ≤ ∑ i, a i * penaltyConjDeriv h ((f i + t - C i j) / ε)} -
+            C i j) / ε) = 1 := by
+  sorry
+
+section FirstOrder
+
+open TauCetiRoadmap.FirstOrderOptimization
+
+include hconv hcont h1 hsl hsc hdiff in
+/-- 9.4 For `h` strongly convex on `[0, ∞)` with modulus `m > 0`, the function
+`F(u) = -regularizedDualObjective h ε C a b f g`, `f_i = u_i/√a_i`, `g_j = u_j/√b_j`, on
+`EuclideanSpace ℝ (ι ⊕ κ)` is convex and `LipschitzSmoothWith ℝ (2/(m ε))`. The constant is a
+real number and `LipschitzSmoothWith` takes an `ℝ≥0`, hence `Real.toNNReal`. -/
+theorem lipschitzSmoothWith_neg_regularizedDualObjective {m : ℝ} (hm : 0 < m)
+    (hstr : StrongConvexOn (Ici 0) m h) {ε : ℝ≥0} (hε : 0 < ε) (C : _root_.Matrix ι κ ℝ)
+    {a : ι → ℝ} {b : κ → ℝ} (ha : ∀ i, 0 < a i) (hb : ∀ j, 0 < b j) (ha1 : ∑ i, a i = 1)
+    (hb1 : ∑ j, b j = 1) :
+    let F : EuclideanSpace ℝ (ι ⊕ κ) → ℝ := fun u ↦
+      -Matrix.regularizedDualObjective h ε C a b (fun i ↦ u (Sum.inl i) / √(a i))
+        (fun j ↦ u (Sum.inr j) / √(b j))
+    ConvexOn ℝ univ F ∧ LipschitzSmoothWith ℝ (Real.toNNReal (2 / (m * ε))) F := by
+  sorry
+
+include hconv hcont h1 hsl hsc hdiff in
+/-- 9.4 The rate of gradient descent (FirstOrderOptimization §2.2): for `0 < η ≤ m ε/2`, every
+minimizer `u⋆` of `F` and `k ≥ 1`, `F(u_k) - F(u⋆) ≤ ‖u₀ - u⋆‖²/(2ηk)` with
+`u_k = gradientDescent F η u₀ k`; a minimizer exists and the iterates converge to one. -/
+theorem regularizedDualObjective_gradientDescent_rate {m : ℝ} (hm : 0 < m)
+    (hstr : StrongConvexOn (Ici 0) m h) {ε : ℝ≥0} (hε : 0 < ε) (C : _root_.Matrix ι κ ℝ)
+    {a : ι → ℝ} {b : κ → ℝ} (ha : ∀ i, 0 < a i) (hb : ∀ j, 0 < b j) (ha1 : ∑ i, a i = 1)
+    (hb1 : ∑ j, b j = 1) {η : ℝ} (hη : 0 < η) (hηm : η ≤ m * ε / 2)
+    (u₀ : EuclideanSpace ℝ (ι ⊕ κ)) :
+    let F : EuclideanSpace ℝ (ι ⊕ κ) → ℝ := fun u ↦
+      -Matrix.regularizedDualObjective h ε C a b (fun i ↦ u (Sum.inl i) / √(a i))
+        (fun j ↦ u (Sum.inr j) / √(b j))
+    (∀ ustar : EuclideanSpace ℝ (ι ⊕ κ), (∀ u, F ustar ≤ F u) → ∀ k : ℕ, 1 ≤ k →
+      F (gradientDescent F η u₀ k) - F ustar ≤ ‖u₀ - ustar‖ ^ 2 / (2 * η * k)) ∧
+    ∃ ustar, (∀ u, F ustar ≤ F u) ∧ Tendsto (gradientDescent F η u₀) atTop (𝓝 ustar) := by
+  sorry
+
+include hconv hcont h1 hsl hsc hdiff in
+/-- 9.4 The matrices `a_i b_j (h*)'((f_{k,i} + g_{k,j} - C_ij)/ε)` of the gradient-descent
+iterates converge to the optimal plan `π*(C)` of §3.1. -/
+theorem tendsto_gradientDescent_plan {m : ℝ} (hm : 0 < m)
+    (hstr : StrongConvexOn (Ici 0) m h) {ε : ℝ≥0} (hε : 0 < ε) (C : _root_.Matrix ι κ ℝ)
+    {a : ι → ℝ} {b : κ → ℝ} (ha : ∀ i, 0 < a i) (hb : ∀ j, 0 < b j) (ha1 : ∑ i, a i = 1)
+    (hb1 : ∑ j, b j = 1) {η : ℝ} (hη : 0 < η) (hηm : η ≤ m * ε / 2)
+    (u₀ : EuclideanSpace ℝ (ι ⊕ κ)) {π : _root_.Matrix ι κ ℝ}
+    (hπ : π ∈ _root_.Matrix.transportPolytope a b)
+    (hmin : Matrix.regularizedObjective h ε C a b π = Matrix.regularizedValue h ε C a b) :
+    let F : EuclideanSpace ℝ (ι ⊕ κ) → ℝ := fun u ↦
+      -Matrix.regularizedDualObjective h ε C a b (fun i ↦ u (Sum.inl i) / √(a i))
+        (fun j ↦ u (Sum.inr j) / √(b j))
+    Tendsto (fun k : ℕ ↦ fun i j ↦ a i * b j * penaltyConjDeriv h
+        ((gradientDescent F η u₀ k (Sum.inl i) / √(a i) +
+          gradientDescent F η u₀ k (Sum.inr j) / √(b j) - C i j) / ε)) atTop (𝓝 π) := by
+  sorry
+
+/-- 9.1 Bridge to FirstOrderOptimization: for a measurable cost in `L²(μ ⊗ ν)`, `-Γ` is
+`LipschitzSmoothWith ℝ (2/ε)` on `WithLp 2 (Lp ℝ 2 μ × Lp ℝ 2 ν)`, with
+`Γ(f, g) = (quadraticDualValue ε c μ ν μ ν f g).toReal` evaluated at representatives. -/
+theorem lipschitzSmoothWith_neg_quadraticDualValue {μ : Measure X} {ν : Measure Y}
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] {c : X × Y → ℝ} (hc : Measurable c)
+    (hc2 : MemLp c 2 (μ.prod ν)) {ε : ℝ≥0} (hε : 0 < ε) :
+    LipschitzSmoothWith ℝ (2 / ε) fun u : WithLp 2 (Lp ℝ 2 μ × Lp ℝ 2 ν) ↦
+      -(quadraticDualValue ε c μ ν μ ν ((WithLp.ofLp u).1 : X → ℝ)
+        ((WithLp.ofLp u).2 : Y → ℝ)).toReal := by
+  sorry
+
+/-- 9.1 Bridge to FirstOrderOptimization: the classes of the iterates of
+`quadraticGradientAscent` are the iterates of `gradientDescent (-Γ) η` started at the class of
+`(f₀, g₀)`. -/
+theorem quadraticGradientAscent_eq_gradientDescent {μ : Measure X} {ν : Measure Y}
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] {c : X × Y → ℝ} (hc : Measurable c)
+    (hc2 : MemLp c 2 (μ.prod ν)) {ε : ℝ≥0} (hε : 0 < ε) {f₀ : X → ℝ} {g₀ : Y → ℝ}
+    (hf₀ : MemLp f₀ 2 μ) (hg₀ : MemLp g₀ 2 ν) (η : ℝ) (n : ℕ) :
+    ∃ (hf : MemLp (quadraticGradientAscent ε c μ ν η f₀ g₀ n).1 2 μ)
+      (hg : MemLp (quadraticGradientAscent ε c μ ν η f₀ g₀ n).2 2 ν),
+      WithLp.toLp 2 (hf.toLp _, hg.toLp _) =
+        gradientDescent (fun u : WithLp 2 (Lp ℝ 2 μ × Lp ℝ 2 ν) ↦
+          -(quadraticDualValue ε c μ ν μ ν ((WithLp.ofLp u).1 : X → ℝ)
+            ((WithLp.ofLp u).2 : Y → ℝ)).toReal) η (WithLp.toLp 2 (hf₀.toLp _, hg₀.toLp _)) n := by
+  sorry
+
+end FirstOrder
+
+end Layer9
+
+
+/-! ## Layer 10: quantitative stability -/
+
+section Layer10
+
+variable {X Y : Type*} [MetricSpace X] [PolishSpace X] [MeasurableSpace X] [BorelSpace X]
+  [MetricSpace Y] [PolishSpace Y] [MeasurableSpace Y] [BorelSpace Y]
+variable {h : ℝ → ℝ}
+variable (hconv : ConvexOn ℝ (Ici 0) h) (hcont : ContinuousOn h (Ici 0)) (h1 : h 1 = 0)
+  (hsl : Tendsto (fun t ↦ h t / t) atTop atTop)
+
+include hconv hcont h1 hsl in
+/-- 10.1 item 2, shadows (Bayraktar–Eckstein–Zhang, Definition 2.4): every coupling `π` of
+`(μ, ν)` has a coupling `π̃` of `(μ̃, ν̃)` with `W_p(π, π̃) ≤ W_p((μ, ν), (μ̃, ν̃))` and no larger
+penalty against the product reference. `W_p` on `X × Y` is `wassersteinEDist p` of the images
+under `WithLp.toLp p`, so that the metric is `(d_X^p + d_Y^p)^{1/p}`; the joint distance is
+`(W_p(μ, μ̃)^p + W_p(ν, ν̃)^p)^{1/p}` in `ℝ≥0∞`. Finite `p`-th moments are about points `x₀`,
+`y₀`. -/
+theorem exists_shadow {p : ℝ≥0∞} [Fact (1 ≤ p)] (hp : p ≠ ∞) {μ μ' : Measure X}
+    {ν ν' : Measure Y} [IsProbabilityMeasure μ] [IsProbabilityMeasure μ'] [IsProbabilityMeasure ν]
+    [IsProbabilityMeasure ν'] (x₀ : X) (y₀ : Y)
+    (hμ : ∫⁻ x, edist x₀ x ^ p.toReal ∂μ < ∞) (hμ' : ∫⁻ x, edist x₀ x ^ p.toReal ∂μ' < ∞)
+    (hν : ∫⁻ y, edist y₀ y ^ p.toReal ∂ν < ∞) (hν' : ∫⁻ y, edist y₀ y ^ p.toReal ∂ν' < ∞)
+    {π : Measure (X × Y)} (hπ : IsCoupling π μ ν) :
+    ∃ π' : Measure (X × Y), IsCoupling π' μ' ν' ∧
+      wassersteinEDist p (π.map (WithLp.toLp p)) (π'.map (WithLp.toLp p)) ≤
+        (wassersteinEDist p μ μ' ^ p.toReal + wassersteinEDist p ν ν' ^ p.toReal) ^
+          (1 / p.toReal) ∧
+      densityPenalty h π' (μ'.prod ν') ≤ densityPenalty h π (μ.prod ν) := by
+  sorry
+
+end Layer10
+
+/-! ## Layer 11: sparsity -/
+
+section Layer11
+
+section Abstract
+
+open scoped RealInnerProductSpace
+
+variable {V : Type*} [NormedAddCommGroup V] [InnerProductSpace ℝ V] [FiniteDimensional ℝ V]
+
+/-- 11.1 The threshold (González-Sanz–Nutz, linear programs paper, Theorem 2.5(a)): for
+`P = convexHull ℝ S`, `x*` the minimizer of least norm of `⟨c, ·⟩` on `P` and `x^η` the minimizer
+of `⟨c, x⟩ + ‖x‖²/η` on `P`, `x^η = x*` exactly when `2 ⟨x*, x* - x⟩ ≤ η ⟨c, x - x*⟩` for every
+`x ∈ S`. -/
+theorem eq_iff_threshold {S : Finset V} (hS : S.Nonempty) (c : V) {xstar : V}
+    (hxstar : xstar ∈ convexHull ℝ (S : Set V) ∧
+      IsMinOn (fun x ↦ ⟪c, x⟫) (convexHull ℝ (S : Set V)) xstar)
+    (hleast : ∀ x ∈ convexHull ℝ (S : Set V),
+      IsMinOn (fun y ↦ ⟪c, y⟫) (convexHull ℝ (S : Set V)) x → ‖xstar‖ ≤ ‖x‖)
+    {η : ℝ} (hη : 0 < η) {xη : V}
+    (hxη : xη ∈ convexHull ℝ (S : Set V) ∧
+      IsMinOn (fun x ↦ ⟪c, x⟫ + ‖x‖ ^ 2 / η) (convexHull ℝ (S : Set V)) xη) :
+    xη = xstar ↔ ∀ x ∈ S, 2 * ⟪xstar, xstar - x⟫ ≤ η * ⟪c, x - xstar⟫ := by
+  sorry
+
+end Abstract
+
+variable {ι κ : Type*} [Fintype ι] [Fintype κ]
+
+/-- 11.1 The transport polytope is a polyhedron in the sense of `TauCeti.polyhedron`, cut out by
+the constraints `π_ij ≥ 0` (index `Sum.inl (i, j)`) and two inequalities for each marginal
+equation (index `Sum.inr (k, s)`, `k` a row or a column, `s` the sign). -/
+theorem exists_transportPolytope_eq_polyhedron (a : ι → ℝ) (b : κ → ℝ) :
+    ∃ (f : (ι × κ) ⊕ ((ι ⊕ κ) × Bool) → Module.Dual ℝ (_root_.Matrix ι κ ℝ))
+      (c : (ι × κ) ⊕ ((ι ⊕ κ) × Bool) → ℝ),
+      _root_.Matrix.transportPolytope a b = TauCeti.polyhedron f c := by
+  sorry
+
+/-- 11.1 For positive weights of mass `1`, the transport polytope is compact and convex, has
+finitely many extreme points, and is their convex hull. -/
+theorem transportPolytope_eq_convexHull_extremePoints {a : ι → ℝ} {b : κ → ℝ}
+    (ha : ∀ i, 0 < a i) (hb : ∀ j, 0 < b j) (ha1 : ∑ i, a i = 1) (hb1 : ∑ j, b j = 1) :
+    IsCompact (_root_.Matrix.transportPolytope a b) ∧
+      Convex ℝ (_root_.Matrix.transportPolytope a b) ∧
+      (extremePoints ℝ (_root_.Matrix.transportPolytope a b)).Finite ∧
+      convexHull ℝ (extremePoints ℝ (_root_.Matrix.transportPolytope a b)) =
+        _root_.Matrix.transportPolytope a b := by
+  sorry
+
+end Layer11
+
+/-! ## Layer 12: sample complexity -/
+
+section Layer12
+
+universe u
+
+variable {X Y : Type u} [MeasurableSpace X] [MeasurableSpace Y]
+
+/-- 12.1 The empirical regularized cost of samples `xs`, `ys` of size `n`, the README's body
+verbatim: the finite program of §3.1 on `Fin n × Fin n` with the cost matrix `c (xs i, ys j)` and
+uniform weights `1/n`. -/
+def empiricalRegularizedCost (h : ℝ → ℝ) (ε : ℝ≥0) (c : X × Y → ℝ) {n : ℕ} (xs : Fin n → X)
+    (ys : Fin n → Y) : ℝ :=
+  Matrix.regularizedValue h ε (fun i j ↦ c (xs i, ys j)) (fun _ ↦ 1 / n) (fun _ ↦ 1 / n)
+
+/-- 12.3 The σ-algebra of a coordinate of the sample `Π i : Fin n ⊕ Fin n, …`, whose coordinates
+`Sum.inl i` lie in `X` and `Sum.inr j` in `Y`. Instance search does not find it on its own. -/
+instance sampleMeasurableSpace {n : ℕ} (i : Fin n ⊕ Fin n) :
+    MeasurableSpace (Sum.elim (fun _ ↦ X) (fun _ ↦ Y) i) :=
+  match i with
+  | .inl _ => ‹MeasurableSpace X›
+  | .inr _ => ‹MeasurableSpace Y›
+
+variable {h : ℝ → ℝ}
+variable (hconv : ConvexOn ℝ (Ici 0) h) (hcont : ContinuousOn h (Ici 0)) (h1 : h 1 = 0)
+  (hsl : Tendsto (fun t ↦ h t / t) atTop atTop)
+  (hsc : StrictConvexOn ℝ (Ici 0) h) (hdiff : ∀ t, 0 < t → DifferentiableAt ℝ h t)
+
+include hconv hcont h1 hsl hsc hdiff in
+/-- 12.1 Bridge: for every sample, repeated points included, the empirical cost is the
+regularized cost of the empirical measures `empiricalMeasureOfFintype xs`,
+`empiricalMeasureOfFintype ys`, with the product reference and any lower bound. -/
+theorem empiricalRegularizedCost_eq_toReal {ε : ℝ≥0} (hε : 0 < ε) {c : X × Y → ℝ}
+    (hc : Measurable c) {M : ℝ} (hcM : ∀ z, |c z| ≤ M) {n : ℕ} [NeZero n] (xs : Fin n → X)
+    (ys : Fin n → Y)
+    (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal))
+      (Probability.empiricalMeasureOfFintype xs : Measure X)
+      (Probability.empiricalMeasureOfFintype ys : Measure Y)) :
+    empiricalRegularizedCost h ε c xs ys =
+      (regularizedTransportCost h ε (fun z ↦ (c z : EReal))
+        (Probability.empiricalMeasureOfFintype xs : Measure X)
+        (Probability.empiricalMeasureOfFintype ys : Measure Y)
+        ((Probability.empiricalMeasureOfFintype xs : Measure X).prod
+          (Probability.empiricalMeasureOfFintype ys : Measure Y)) lb).toReal := by
+  sorry
+
+include hconv hcont h1 hsl hsc hdiff in
+/-- 12.1 The empirical cost is measurable in the sample and lies in `[-M, M]`. -/
+theorem measurable_empiricalRegularizedCost {ε : ℝ≥0} (hε : 0 < ε) {c : X × Y → ℝ}
+    (hc : Measurable c) {M : ℝ} (hcM : ∀ z, |c z| ≤ M) {n : ℕ} [NeZero n] :
+    Measurable (fun p : (Fin n → X) × (Fin n → Y) ↦ empiricalRegularizedCost h ε c p.1 p.2) ∧
+      ∀ (xs : Fin n → X) (ys : Fin n → Y), |empiricalRegularizedCost h ε c xs ys| ≤ M := by
+  sorry
+
+include hconv hcont h1 hsl hsc hdiff in
+/-- 12.3 The variance of the empirical cost under the law of the `2n` independent coordinates
+indexed by `Fin n ⊕ Fin n` (`Measure.pi`) is at most `4M²/n`. -/
+theorem variance_empiricalRegularizedCost_le {ε : ℝ≥0} (hε : 0 < ε) {c : X × Y → ℝ}
+    (hc : Measurable c) {M : ℝ} (hcM : ∀ z, |c z| ≤ M) {μ : Measure X} {ν : Measure Y}
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] {n : ℕ} [NeZero n] :
+    ProbabilityTheory.variance
+        (fun ω : Π i : Fin n ⊕ Fin n, Sum.elim (fun _ ↦ X) (fun _ ↦ Y) i ↦
+          empiricalRegularizedCost h ε c (fun i ↦ ω (Sum.inl i)) (fun j ↦ ω (Sum.inr j)))
+        (Measure.pi fun i ↦ match i with
+          | .inl _ => μ
+          | .inr _ => ν) ≤
+      4 * M ^ 2 / n := by
+  sorry
+
+include hconv hcont h1 hsl hsc hdiff in
+/-- 12.5 `Ĉ - E Ĉ` is sub-Gaussian with variance proxy `2M²/n` under the law of the sample, in
+the form of `TauCeti.Probability.hasSubgaussianMGF_of_bounded_differences` (proxy
+`∑ i, (c i).toNNReal ^ 2 / 4` with `c i = 2M/n` on the `2n` coordinates). -/
+theorem hasSubgaussianMGF_empiricalRegularizedCost {ε : ℝ≥0} (hε : 0 < ε) {c : X × Y → ℝ}
+    (hc : Measurable c) {M : ℝ} (hcM : ∀ z, |c z| ≤ M) {μ : Measure X} {ν : Measure Y}
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] {n : ℕ} [NeZero n] :
+    ProbabilityTheory.HasSubgaussianMGF
+      (fun ω : Π i : Fin n ⊕ Fin n, Sum.elim (fun _ ↦ X) (fun _ ↦ Y) i ↦
+        empiricalRegularizedCost h ε c (fun i ↦ ω (Sum.inl i)) (fun j ↦ ω (Sum.inr j)) -
+          ∫ ω' : Π i : Fin n ⊕ Fin n, Sum.elim (fun _ ↦ X) (fun _ ↦ Y) i,
+            empiricalRegularizedCost h ε c (fun i ↦ ω' (Sum.inl i)) (fun j ↦ ω' (Sum.inr j))
+            ∂(Measure.pi fun i ↦ match i with
+              | .inl _ => μ
+              | .inr _ => ν))
+      (Real.toNNReal (2 * M ^ 2 / n))
+      (Measure.pi fun i ↦ match i with
+        | .inl _ => μ
+        | .inr _ => ν) := by
+  sorry
+
+end Layer12
+
 
 end TauCetiRoadmap.RegularizedOptimalTransport
