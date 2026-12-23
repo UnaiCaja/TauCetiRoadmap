@@ -2540,6 +2540,103 @@ theorem exists_shadow {p : ℝ≥0∞} [Fact (1 ≤ p)] (hp : p ≠ ∞) {μ μ'
       densityPenalty h π' (μ'.prod ν') ≤ densityPenalty h π (μ.prod ν) := by
   sorry
 
+
+variable {lam₁ lam₂ : ℝ}
+  (hC2 : ContDiffOn ℝ 2 h (Ioi 0)) (hlam₁ : 0 ≤ lam₁) (hlam₂ : 0 ≤ lam₂)
+  (hh'' : ∀ t, 0 < t → 1 ≤ (lam₁ + lam₂ * t) * deriv (deriv h) t)
+
+include hconv hcont h1 hsl hC2 hlam₁ hlam₂ hh'' in
+/-- 10.1 Item 1, strong convexity at the optimizer (Bayraktar–Eckstein–Zhang, Lemma 3.2): for `h`
+superlinear, `C²` on `(0, ∞)` with `1 ≤ (λ₁ + λ₂ t) h''(t)` (`h''` written `deriv (deriv h)`),
+`π*` optimal, `π` a coupling and `ρ ≥ 0` measurable,
+`(∫ ρ d|π - π*|)² ≤ (4 max(λ₁, λ₂)/ε) (∫ ρ² d(μ ⊗ ν + π + π*)) (F(π) - F(π*))`, with
+`F(π) = ∫ c dπ + ε densityPenalty h π (μ ⊗ ν)` in `EReal` and `|π - π*|` the total variation of
+the signed measure `π - π*`. The instances `IsProbabilityMeasure π`, `IsProbabilityMeasure π*`,
+which follow from the coupling property, are needed to form `toSignedMeasure`. -/
+theorem lintegral_totalVariation_sq_le {c : X × Y → ℝ} (hc : Continuous c) {μ : Measure X}
+    {ν : Measure Y} [IsProbabilityMeasure μ] [IsProbabilityMeasure ν]
+    (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν) {ε : ℝ≥0} (hε : 0 < ε)
+    {πs : Measure (X × Y)}
+    (hπs : IsRegularizedOptimal h ε (fun z ↦ (c z : EReal)) πs μ ν (μ.prod ν) lb)
+    {π : Measure (X × Y)} (hπ : IsCoupling π μ ν) [IsProbabilityMeasure π]
+    [IsProbabilityMeasure πs] {ρ : X × Y → ℝ≥0∞} (hρ : Measurable ρ) :
+    (((∫⁻ z, ρ z ∂(π.toSignedMeasure - πs.toSignedMeasure).totalVariation) ^ 2 : ℝ≥0∞) :
+        EReal) ≤
+      ((ENNReal.ofReal (4 * max lam₁ lam₂ / ε) *
+          ∫⁻ z, ρ z ^ 2 ∂(μ.prod ν + π + πs) : ℝ≥0∞) : EReal) *
+        ((planCostBddBelow π hπ lb + (ε : EReal) * (densityPenalty h π (μ.prod ν) : EReal)) -
+          (planCostBddBelow πs hπs.toIsCoupling lb +
+            (ε : EReal) * (densityPenalty h πs (μ.prod ν) : EReal))) := by
+  sorry
+
+include hconv hcont h1 hsl hC2 hlam₁ hlam₂ hh'' in
+/-- 10.1 Item 3, stability of the value (Bayraktar–Eckstein–Zhang, Lemma 2.6): under `(A_L)`,
+`|C_ε(μ, ν) - C_ε(μ̃, ν̃)| ≤ L W_p((μ, ν), (μ̃, ν̃))`. For a continuous cost of growth of order `p`
+and marginals of finite `p`-th moment the cost of a coupling is a Bochner integral, and `(A_L)`
+and the values are written with real numbers (`toReal`). -/
+theorem abs_regularizedTransportCost_sub_le {p : ℝ≥0∞} [Fact (1 ≤ p)] (hp : p ≠ ∞)
+    {μ μ' : Measure X} {ν ν' : Measure Y} [IsProbabilityMeasure μ] [IsProbabilityMeasure μ']
+    [IsProbabilityMeasure ν] [IsProbabilityMeasure ν'] (x₀ : X) (y₀ : Y)
+    (hμ : ∫⁻ x, edist x₀ x ^ p.toReal ∂μ < ∞) (hμ' : ∫⁻ x, edist x₀ x ^ p.toReal ∂μ' < ∞)
+    (hν : ∫⁻ y, edist y₀ y ^ p.toReal ∂ν < ∞) (hν' : ∫⁻ y, edist y₀ y ^ p.toReal ∂ν' < ∞)
+    {c : X × Y → ℝ} (hc : Continuous c) {K₀ : ℝ}
+    (hgrowth : ∀ x y, |c (x, y)| ≤ K₀ * (1 + dist x₀ x ^ p.toReal + dist y₀ y ^ p.toReal))
+    {L : ℝ} (hAL : ∀ π π' : Measure (X × Y), IsCoupling π μ ν → IsCoupling π' μ' ν' →
+      |∫ z, c z ∂π - ∫ z, c z ∂π'| ≤
+        L * (wassersteinEDist p (π.map (WithLp.toLp p)) (π'.map (WithLp.toLp p))).toReal)
+    (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν)
+    (lb' : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ' ν') {ε : ℝ≥0} (hε : 0 < ε) :
+    |(regularizedTransportCost h ε (fun z ↦ (c z : EReal)) μ ν (μ.prod ν) lb).toReal -
+        (regularizedTransportCost h ε (fun z ↦ (c z : EReal)) μ' ν' (μ'.prod ν') lb').toReal| ≤
+      L * ((wassersteinEDist p μ μ' ^ p.toReal + wassersteinEDist p ν ν' ^ p.toReal) ^
+        (1 / p.toReal)).toReal := by
+  sorry
+
+/-- 10.1 Item 4, weighted total variation (Villani, Proposition 7.10): for probability measures
+`σ`, `σ'` on a Polish space with a compatible metric, `z₀` and `q ≥ 1`,
+`W_q(σ, σ')^q ≤ 2^{q-1} ∫ d(z₀, ·)^q d|σ - σ'|`. -/
+theorem wassersteinEDist_rpow_le_lintegral_totalVariation {Z : Type*} [MetricSpace Z]
+    [PolishSpace Z] [MeasurableSpace Z] [BorelSpace Z] {σ σ' : Measure Z}
+    [IsProbabilityMeasure σ] [IsProbabilityMeasure σ'] (z₀ : Z) {q : ℝ} (hq : 1 ≤ q) :
+    wassersteinEDist (ENNReal.ofReal q) σ σ' ^ q ≤
+      2 ^ (q - 1) *
+        ∫⁻ z, edist z₀ z ^ q ∂(σ.toSignedMeasure - σ'.toSignedMeasure).totalVariation := by
+  sorry
+
+include hconv hcont h1 hsl hC2 hlam₁ hlam₂ hh'' in
+/-- 10.1 Item 5, stability of the optimizers (Bayraktar–Eckstein–Zhang, Theorem 3.3): for
+`q ∈ [1, p]` and marginals with finite `2q`-th moments, the optimal couplings satisfy
+`W_q(π*, π̃*) ≤ 2^{1/q - 1/p} Δ + K (L Δ)^{1/(2q)}`, `Δ = W_p((μ, ν), (μ̃, ν̃))`. "`K` depends
+only on `λ₁/ε`, `λ₂/ε` and the `2q`-th moments of `μ` and `ν`" is written as a function `K` of these four
+numbers, chosen before the data (the moments are about `x₀`, `y₀`). -/
+theorem wassersteinEDist_optimal_le {p q : ℝ≥0∞} [Fact (1 ≤ p)] [Fact (1 ≤ q)] (hp : p ≠ ∞)
+    (hqp : q ≤ p) (x₀ : X) (y₀ : Y) :
+    ∃ K : ℝ → ℝ → ℝ≥0∞ → ℝ≥0∞ → ℝ≥0∞, ∀ (μ μ' : Measure X) (ν ν' : Measure Y)
+      [IsProbabilityMeasure μ] [IsProbabilityMeasure μ'] [IsProbabilityMeasure ν]
+      [IsProbabilityMeasure ν'],
+      ∫⁻ x, edist x₀ x ^ p.toReal ∂μ' < ∞ → ∫⁻ y, edist y₀ y ^ p.toReal ∂ν' < ∞ →
+      ∫⁻ x, edist x₀ x ^ (2 * q.toReal) ∂μ < ∞ → ∫⁻ y, edist y₀ y ^ (2 * q.toReal) ∂ν < ∞ →
+      ∫⁻ x, edist x₀ x ^ p.toReal ∂μ < ∞ → ∫⁻ y, edist y₀ y ^ p.toReal ∂ν < ∞ →
+      ∀ (c : X × Y → ℝ), Continuous c → ∀ K₀ : ℝ,
+      (∀ x y, |c (x, y)| ≤ K₀ * (1 + dist x₀ x ^ p.toReal + dist y₀ y ^ p.toReal)) →
+      ∀ L : ℝ, (∀ π π' : Measure (X × Y), IsCoupling π μ ν → IsCoupling π' μ' ν' →
+        |∫ z, c z ∂π - ∫ z, c z ∂π'| ≤
+          L * (wassersteinEDist p (π.map (WithLp.toLp p)) (π'.map (WithLp.toLp p))).toReal) →
+      ∀ (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν)
+        (lb' : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ' ν') (ε : ℝ≥0), 0 < ε →
+      ∀ πs πs' : Measure (X × Y),
+        IsRegularizedOptimal h ε (fun z ↦ (c z : EReal)) πs μ ν (μ.prod ν) lb →
+        IsRegularizedOptimal h ε (fun z ↦ (c z : EReal)) πs' μ' ν' (μ'.prod ν') lb' →
+        wassersteinEDist q (πs.map (WithLp.toLp q)) (πs'.map (WithLp.toLp q)) ≤
+          2 ^ (1 / q.toReal - 1 / p.toReal) *
+              (wassersteinEDist p μ μ' ^ p.toReal + wassersteinEDist p ν ν' ^ p.toReal) ^
+                (1 / p.toReal) +
+            K (lam₁ / ε) (lam₂ / ε) (∫⁻ x, edist x₀ x ^ (2 * q.toReal) ∂μ)
+                (∫⁻ y, edist y₀ y ^ (2 * q.toReal) ∂ν) *
+              (ENNReal.ofReal L * (wassersteinEDist p μ μ' ^ p.toReal +
+                wassersteinEDist p ν ν' ^ p.toReal) ^ (1 / p.toReal)) ^ (1 / (2 * q.toReal)) := by
+  sorry
+
 end Layer10
 
 /-! ## Layer 11: sparsity -/
