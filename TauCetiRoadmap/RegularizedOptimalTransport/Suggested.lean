@@ -1648,6 +1648,136 @@ theorem blockProduct_prod_eq_fitLaw {ι : Type*} [Fintype ι] [MeasurableSpace �
       ∀ j, σ (univ ×ˢ (q ⁻¹' {j})) = ν (q ⁻¹' {j}) := by
   sorry
 
+
+section Lipschitz
+
+variable [MetricSpace Y] [PolishSpace Y] [BorelSpace Y]
+
+include hconv hcont h1 in
+/-- 5.6 For a measurable cost with `|c(x, y) - c(x, y')| ≤ L dist(y, y')` and a finite measurable
+partition of `Y` with cell map `q` (cells `q ⁻¹' {j}`) whose cells of positive `ν`-measure have
+diameter at most `δ`, `C_ε ≤ C₀ + L δ + ε I_h(w)` for every `ε ≥ 0`, `w_j = ν(q ⁻¹' {j})`,
+`I_h(w)` written out. -/
+theorem regularizedTransportCost_le_add_of_lipschitz {c : X × Y → ℝ} (hc : Measurable c)
+    {μ : Measure X} {ν : Measure Y} [IsProbabilityMeasure μ] [IsProbabilityMeasure ν]
+    (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν) {L : ℝ}
+    (hL : ∀ x y y', |c (x, y) - c (x, y')| ≤ L * dist y y') {ι : Type*} [Fintype ι]
+    [MeasurableSpace ι] [MeasurableSingletonClass ι] {q : Y → ι} (hq : Measurable q) {δ : ℝ}
+    (hδ : ∀ j, ν (q ⁻¹' {j}) ≠ 0 → Metric.diam (q ⁻¹' {j}) ≤ δ) (ε : ℝ≥0) :
+    regularizedTransportCost h ε (fun z ↦ (c z : EReal)) μ ν (μ.prod ν) lb ≤
+      transportCostBddBelow (fun z ↦ (c z : EReal)) μ ν lb + ((L * δ : ℝ) : EReal) +
+        (ε : EReal) * ((∑ j, ((ν (q ⁻¹' {j})).toReal ^ 2 * h (1 / (ν (q ⁻¹' {j})).toReal) +
+          (ν (q ⁻¹' {j})).toReal * (1 - (ν (q ⁻¹' {j})).toReal) * h 0) : ℝ) : EReal) := by
+  sorry
+
+/-- 5.6 The rate for `quadPenalty` (Eckstein–Nutz, Theorem 3.3): if for every `δ ∈ (0, δ₀]`
+there is a partition as in `regularizedTransportCost_le_add_of_lipschitz` with at most `A δ^{-d}`
+cells of positive measure, then `C_ε ≤ C₀ + (L + A/2) ε^{1/(d+1)}` for `0 < ε ≤ δ₀^{d+1}`. The
+partitions are indexed by `Fin N`. -/
+theorem regularizedTransportCost_quadPenalty_le_rate_of_lipschitz {c : X × Y → ℝ}
+    (hc : Measurable c) {μ : Measure X} {ν : Measure Y} [IsProbabilityMeasure μ]
+    [IsProbabilityMeasure ν] (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν) {L : ℝ}
+    (hL : ∀ x y y', |c (x, y) - c (x, y')| ≤ L * dist y y') {A d δ₀ : ℝ} (hA : 0 < A)
+    (hd : 0 < d) (hδ₀ : 0 < δ₀)
+    (hcover : ∀ δ : ℝ, 0 < δ → δ ≤ δ₀ → ∃ (N : ℕ) (q : Y → Fin N), Measurable q ∧
+      (∀ j, ν (q ⁻¹' {j}) ≠ 0 → Metric.diam (q ⁻¹' {j}) ≤ δ) ∧
+      ((Finset.univ.filter fun j ↦ ν (q ⁻¹' {j}) ≠ 0).card : ℝ) ≤ A * δ ^ (-d))
+    (ε : ℝ≥0) (hε : 0 < ε) (hεδ : (ε : ℝ) ≤ δ₀ ^ (d + 1)) :
+    regularizedTransportCost quadPenalty ε (fun z ↦ (c z : EReal)) μ ν (μ.prod ν) lb ≤
+      transportCostBddBelow (fun z ↦ (c z : EReal)) μ ν lb +
+        (((L + A / 2) * (ε : ℝ) ^ (1 / (d + 1)) : ℝ) : EReal) := by
+  sorry
+
+/-- 5.6 The rate for `powPenalty p`, `1 < p ≤ 2`:
+`C_ε ≤ C₀ + (L + A^{p-1}/(p(p - 1))) ε^{1/((p-1)d+1)}` for `0 < ε ≤ δ₀^{(p-1)d+1}`. -/
+theorem regularizedTransportCost_powPenalty_le_rate_of_lipschitz {c : X × Y → ℝ}
+    (hc : Measurable c) {μ : Measure X} {ν : Measure Y} [IsProbabilityMeasure μ]
+    [IsProbabilityMeasure ν] (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν) {L : ℝ}
+    (hL : ∀ x y y', |c (x, y) - c (x, y')| ≤ L * dist y y') {A d δ₀ : ℝ} (hA : 0 < A)
+    (hd : 0 < d) (hδ₀ : 0 < δ₀)
+    (hcover : ∀ δ : ℝ, 0 < δ → δ ≤ δ₀ → ∃ (N : ℕ) (q : Y → Fin N), Measurable q ∧
+      (∀ j, ν (q ⁻¹' {j}) ≠ 0 → Metric.diam (q ⁻¹' {j}) ≤ δ) ∧
+      ((Finset.univ.filter fun j ↦ ν (q ⁻¹' {j}) ≠ 0).card : ℝ) ≤ A * δ ^ (-d))
+    {p : ℝ} (hp : 1 < p) (hp2 : p ≤ 2)
+    (ε : ℝ≥0) (hε : 0 < ε) (hεδ : (ε : ℝ) ≤ δ₀ ^ ((p - 1) * d + 1)) :
+    regularizedTransportCost (powPenalty p) ε (fun z ↦ (c z : EReal)) μ ν (μ.prod ν) lb ≤
+      transportCostBddBelow (fun z ↦ (c z : EReal)) μ ν lb +
+        (((L + A ^ (p - 1) / (p * (p - 1))) * (ε : ℝ) ^ (1 / ((p - 1) * d + 1)) : ℝ) : EReal) := by
+  sorry
+
+/-- 5.6 The rate for `klFun`: `C_ε ≤ C₀ + d ε log(1/ε) + (L + log A) ε` for `0 < ε ≤ δ₀`. -/
+theorem regularizedTransportCost_klFun_le_rate_of_lipschitz {c : X × Y → ℝ}
+    (hc : Measurable c) {μ : Measure X} {ν : Measure Y} [IsProbabilityMeasure μ]
+    [IsProbabilityMeasure ν] (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν) {L : ℝ}
+    (hL : ∀ x y y', |c (x, y) - c (x, y')| ≤ L * dist y y') {A d δ₀ : ℝ} (hA : 0 < A)
+    (hd : 0 < d) (hδ₀ : 0 < δ₀)
+    (hcover : ∀ δ : ℝ, 0 < δ → δ ≤ δ₀ → ∃ (N : ℕ) (q : Y → Fin N), Measurable q ∧
+      (∀ j, ν (q ⁻¹' {j}) ≠ 0 → Metric.diam (q ⁻¹' {j}) ≤ δ) ∧
+      ((Finset.univ.filter fun j ↦ ν (q ⁻¹' {j}) ≠ 0).card : ℝ) ≤ A * δ ^ (-d))
+    (ε : ℝ≥0) (hε : 0 < ε) (hεδ : (ε : ℝ) ≤ δ₀) :
+    regularizedTransportCost klFun ε (fun z ↦ (c z : EReal)) μ ν (μ.prod ν) lb ≤
+      transportCostBddBelow (fun z ↦ (c z : EReal)) μ ν lb +
+        ((d * ε * Real.log (1 / ε) + (L + Real.log A) * ε : ℝ) : EReal) := by
+  sorry
+
+end Lipschitz
+
+/-- 5.6 The covering hypothesis for `ν` carried by the cube `[-R, R]^d` of
+`EuclideanSpace ℝ (Fin d)`, with `A = (4R√d)^d` and `δ₀ = 2R√d`. `R > 0` and `d ≥ 1` are added:
+for `R = 0` the constant `A` is `0` and no partition has at most `0` cells of positive measure. -/
+theorem exists_partition_of_cube {d : ℕ} (hd : 1 ≤ d) {R : ℝ} (hR : 0 < R)
+    {ν : Measure (EuclideanSpace ℝ (Fin d))} [IsProbabilityMeasure ν]
+    (hν : ν {y | ∀ i, |y i| ≤ R}ᶜ = 0) {δ : ℝ} (hδ : 0 < δ) (hδ₀ : δ ≤ 2 * R * √d) :
+    ∃ (N : ℕ) (q : EuclideanSpace ℝ (Fin d) → Fin N), Measurable q ∧
+      (∀ j, ν (q ⁻¹' {j}) ≠ 0 → Metric.diam (q ⁻¹' {j}) ≤ δ) ∧
+      ((Finset.univ.filter fun j ↦ ν (q ⁻¹' {j}) ≠ 0).card : ℝ) ≤
+        (4 * R * √d) ^ d * δ ^ (-(d : ℝ)) := by
+  sorry
+
+section Quadratic
+
+variable {d : ℕ}
+
+local notation "E" => EuclideanSpace ℝ (Fin d)
+
+/-- 5.7 Item 1, block products move the quadratic cost to second order: for marginals of finite
+second moment, a coupling `σ` and a finite measurable partition `C` of `E × E` whose cells of
+positive `σ`-measure have diameter at most `δ` for the Euclidean metric of `WithLp 2 (E × E)`,
+`|∫ c d(blockProduct σ C) - ∫ c dσ| ≤ δ²/4`, `c(x, y) = ‖x - y‖²/2`; and hence
+`C_ε ≤ ∫ c dσ + δ²/4 + ε I_h(w)`. The first two integrals are Bochner integrals, which are the
+README's `∫ c dπ` for this nonnegative cost of finite integral. -/
+theorem abs_integral_blockProduct_sub_le {μ ν : Measure E} [IsProbabilityMeasure μ]
+    [IsProbabilityMeasure ν] (hμ : MemLp (fun x : E ↦ x) 2 μ) (hν : MemLp (fun y : E ↦ y) 2 ν)
+    {σ : Measure (E × E)} (hσ : IsCoupling σ μ ν) {κ : Type*} [Fintype κ]
+    {C : κ → Set (E × E)} (hC : ∀ k, MeasurableSet (C k))
+    (hdisj : Pairwise (Function.onFun Disjoint C)) (hcov : ⋃ k, C k = univ) {δ : ℝ}
+    (hδ : ∀ k, σ (C k) ≠ 0 →
+      Metric.diam (WithLp.toLp 2 '' C k : Set (WithLp 2 (E × E))) ≤ δ)
+    (lb : IntegrableSplitLowerBound (fun z : E × E ↦ ((‖z.1 - z.2‖ ^ 2 / 2 : ℝ) : EReal)) μ ν)
+    (ε : ℝ≥0) :
+    |∫ z, ‖z.1 - z.2‖ ^ 2 / 2 ∂(blockProduct σ C) - ∫ z, ‖z.1 - z.2‖ ^ 2 / 2 ∂σ| ≤ δ ^ 2 / 4 ∧
+      regularizedTransportCost h ε (fun z : E × E ↦ ((‖z.1 - z.2‖ ^ 2 / 2 : ℝ) : EReal)) μ ν
+          (μ.prod ν) lb ≤
+        planCostBddBelow σ hσ lb + ((δ ^ 2 / 4 : ℝ) : EReal) +
+          (ε : EReal) * ((∑ k, ((σ (C k)).toReal ^ 2 * h (1 / (σ (C k)).toReal) +
+            (σ (C k)).toReal * (1 - (σ (C k)).toReal) * h 0) : ℝ) : EReal) := by
+  sorry
+
+/-- 5.7 Item 4, the rate for `quadPenalty` and the quadratic cost: for `μ`, `ν` carried by
+`Metric.closedBall 0 R` and `0 < ε ≤ 1`, `C_ε ≤ C₀ + (4dR² + 2^{d-1}) ε^{2/(d+2)}`. -/
+theorem regularizedTransportCost_quadPenalty_sq_le_rate (hd : 1 ≤ d) {R : ℝ} (hR : 0 ≤ R)
+    {μ ν : Measure E} [IsProbabilityMeasure μ] [IsProbabilityMeasure ν]
+    (hμ : μ (Metric.closedBall 0 R)ᶜ = 0) (hν : ν (Metric.closedBall 0 R)ᶜ = 0)
+    (lb : IntegrableSplitLowerBound (fun z : E × E ↦ ((‖z.1 - z.2‖ ^ 2 / 2 : ℝ) : EReal)) μ ν)
+    (ε : ℝ≥0) (hε : 0 < ε) (hε1 : ε ≤ 1) :
+    regularizedTransportCost quadPenalty ε (fun z : E × E ↦ ((‖z.1 - z.2‖ ^ 2 / 2 : ℝ) : EReal))
+        μ ν (μ.prod ν) lb ≤
+      transportCostBddBelow (fun z : E × E ↦ ((‖z.1 - z.2‖ ^ 2 / 2 : ℝ) : EReal)) μ ν lb +
+        (((4 * d * R ^ 2 + 2 ^ (d - 1)) * (ε : ℝ) ^ (2 / ((d : ℝ) + 2)) : ℝ) : EReal) := by
+  sorry
+
+end Quadratic
+
 end Layer5Rates
 
 /-! ## Layer 7: path-space formulation -/
