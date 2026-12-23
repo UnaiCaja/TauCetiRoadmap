@@ -2701,7 +2701,8 @@ theorem quadratic_potentials_stability :
 `q̂_ε = q_ν(ε/(4L))`, `κ̂_ε = δ_μ min((ε/(4L))^d, 1)` and
 `η̂_ε = min(ε√ϑ_ε/(2γ_ε), ε q̂_ε/(2(1 + γ_ε)), ε κ̂_ε/(2(1 + γ_ε)))`: if `Δ_* < η̂_ε`, then with
 `a = ∫ (g' - g) dν`, `‖f - f' - a‖_𝒳 ≤ (1 + γ_ε) q̂_ε⁻¹ Δ_*`,
-`‖g - g' + a‖_𝒴 ≤ (1 + γ_ε) κ̂_ε⁻¹ Δ_*` and `‖h - h'‖_{𝒳×𝒴} ≤ (1 + γ_ε)(q̂_ε⁻¹ + κ̂_ε⁻¹) Δ_*`. The norms are suprema over the sets. -/
+`‖g - g' + a‖_𝒴 ≤ (1 + γ_ε) κ̂_ε⁻¹ Δ_*` and `‖h - h'‖_{𝒳×𝒴} ≤ (1 + γ_ε)(q̂_ε⁻¹ + κ̂_ε⁻¹) Δ_*`.
+The norms are suprema over the sets. -/
 theorem quadratic_potentials_uniform_stability {𝒳 𝒴 : Set E}
     (h𝒳 : μ.support ∪ μ'.support ⊆ 𝒳) (h𝒴 : ν.support ∪ ν'.support ⊆ 𝒴) :
     let γ : ℝ := 16 * δμ⁻¹ * max (8 * L / ε) 1 ^ d * (Lam ^ 2 / lam ^ 2) *
@@ -3151,6 +3152,82 @@ theorem integral_abs_empiricalRegularizedCost_tuned_le {c : X × Y → ℝ} (hc 
           p.1 p.2 - (transportCostBddBelow (fun z ↦ (c z : EReal)) μ ν lb).toReal|
         ∂((Measure.pi fun _ : Fin n ↦ μ).prod (Measure.pi fun _ : Fin n ↦ ν)) ≤
       (K + 8 * √2 * M * √K) * (n : ℝ) ^ (-(θ / (1 + θ))) + 2 * M * (n : ℝ) ^ (-(1 / 2 : ℝ)) := by
+  sorry
+
+
+include hconv hcont h1 hsl hsc hdiff in
+/-- 12.5 Tail bounds by McDiarmid's inequality: under the law `P` of the sample (`Measure.pi`
+over `Fin n ⊕ Fin n`), for `t ≥ 0`, `P(Ĉ - E Ĉ ≥ t)` and `P(E Ĉ - Ĉ ≥ t)` are at most
+`exp(-n t²/(4M²))` and `P(|Ĉ - E Ĉ| ≥ t) ≤ 2 exp(-n t²/(4M²))`. -/
+theorem measureReal_empiricalRegularizedCost_tail_le {ε : ℝ≥0} (hε : 0 < ε) {c : X × Y → ℝ}
+    (hc : Measurable c) {M : ℝ} (hcM : ∀ z, |c z| ≤ M) {μ : Measure X} {ν : Measure Y}
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] {n : ℕ} [NeZero n] {t : ℝ} (ht : 0 ≤ t) :
+    let P : Measure (Π i : Fin n ⊕ Fin n, Sum.elim (fun _ ↦ X) (fun _ ↦ Y) i) :=
+      Measure.pi fun i ↦ match i with
+        | .inl _ => μ
+        | .inr _ => ν
+    let Ĉ : (Π i : Fin n ⊕ Fin n, Sum.elim (fun _ ↦ X) (fun _ ↦ Y) i) → ℝ := fun ω ↦
+      empiricalRegularizedCost h ε c (fun i ↦ ω (Sum.inl i)) (fun j ↦ ω (Sum.inr j))
+    P.real {ω | t ≤ Ĉ ω - ∫ ω', Ĉ ω' ∂P} ≤ Real.exp (-(n * t ^ 2 / (4 * M ^ 2))) ∧
+      P.real {ω | t ≤ (∫ ω', Ĉ ω' ∂P) - Ĉ ω} ≤ Real.exp (-(n * t ^ 2 / (4 * M ^ 2))) ∧
+      P.real {ω | t ≤ |Ĉ ω - ∫ ω', Ĉ ω' ∂P|} ≤ 2 * Real.exp (-(n * t ^ 2 / (4 * M ^ 2))) := by
+  sorry
+
+include hconv hcont h1 hsl hsc hdiff in
+/-- 12.5 With the bias of §12.2, in its setting (population potentials normalized as in §2.2,
+`ρ = (h*)'((φ ⊕ ψ - c)/ε)`): `P(Ĉ ≤ C_ε - t) ≤ exp(-n t²/(4M²))`,
+`P(Ĉ ≥ C_ε + 8M (Var(ρ)/n)^{1/2} + t) ≤ exp(-n t²/(4M²))` for `t ≥ 0`, and for `0 < δ < 1`, with
+probability at least `1 - δ`,
+`-2M (log(2/δ)/n)^{1/2} ≤ Ĉ - C_ε ≤ 8M (Var(ρ)/n)^{1/2} + 2M (log(2/δ)/n)^{1/2}`. -/
+theorem measureReal_empiricalRegularizedCost_deviation_le {ε : ℝ≥0} (hε : 0 < ε)
+    {c : X × Y → ℝ} (hc : Measurable c) {M : ℝ} (hcM : ∀ z, |c z| ≤ M) {μ : Measure X}
+    {ν : Measure Y} [IsProbabilityMeasure μ] [IsProbabilityMeasure ν]
+    (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν) {n : ℕ} [NeZero n]
+    {φ : X → ℝ} {ψ : Y → ℝ} (hφ : IsBoundedMeasurable φ) (hψ : IsBoundedMeasurable ψ)
+    (hmax : ∀ φ' ψ', IsBoundedMeasurable φ' → IsBoundedMeasurable ψ' →
+      regularizedDualValue h ε c μ ν φ' ψ' ≤ regularizedDualValue h ε c μ ν φ ψ)
+    (hφM : ∀ x, |φ x - ε * deriv h 1 / 2| ≤ 2 * M) (hψM : ∀ y, |ψ y - ε * deriv h 1 / 2| ≤ 2 * M) :
+    let P : Measure (Π i : Fin n ⊕ Fin n, Sum.elim (fun _ ↦ X) (fun _ ↦ Y) i) :=
+      Measure.pi fun i ↦ match i with
+        | .inl _ => μ
+        | .inr _ => ν
+    let Ĉ : (Π i : Fin n ⊕ Fin n, Sum.elim (fun _ ↦ X) (fun _ ↦ Y) i) → ℝ := fun ω ↦
+      empiricalRegularizedCost h ε c (fun i ↦ ω (Sum.inl i)) (fun j ↦ ω (Sum.inr j))
+    let Cε : ℝ := (regularizedTransportCost h ε (fun z ↦ (c z : EReal)) μ ν (μ.prod ν) lb).toReal
+    let B : ℝ := 8 * M * √(ProbabilityTheory.variance
+      (fun z : X × Y ↦ penaltyConjDeriv h ((φ z.1 + ψ z.2 - c z) / ε)) (μ.prod ν) / n)
+    (∀ t : ℝ, 0 ≤ t → P.real {ω | Ĉ ω ≤ Cε - t} ≤ Real.exp (-(n * t ^ 2 / (4 * M ^ 2)))) ∧
+      (∀ t : ℝ, 0 ≤ t → P.real {ω | Cε + B + t ≤ Ĉ ω} ≤ Real.exp (-(n * t ^ 2 / (4 * M ^ 2)))) ∧
+      ∀ δ : ℝ, 0 < δ → δ < 1 →
+        1 - δ ≤ P.real {ω | -(2 * M * √(Real.log (2 / δ) / n)) ≤ Ĉ ω - Cε ∧
+          Ĉ ω - Cε ≤ B + 2 * M * √(Real.log (2 / δ) / n)} := by
+  sorry
+
+/-- 12.4 For `klFun`, with potentials normalized as in §2.2, `ρ ≤ exp(5M/ε)` and
+`E (Ĉ - C_ε)² ≤ (64 M² (exp(5M/ε) - 1) + 4M²)/n`. -/
+theorem integral_sq_empiricalRegularizedCost_klFun_sub_le {ε : ℝ≥0} (hε : 0 < ε)
+    {c : X × Y → ℝ} (hc : Measurable c) {M : ℝ} (hcM : ∀ z, |c z| ≤ M) {μ : Measure X}
+    {ν : Measure Y} [IsProbabilityMeasure μ] [IsProbabilityMeasure ν]
+    (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν) {n : ℕ} [NeZero n] :
+    ∫ p, (empiricalRegularizedCost klFun ε c p.1 p.2 -
+          (regularizedTransportCost klFun ε (fun z ↦ (c z : EReal)) μ ν (μ.prod ν) lb).toReal) ^ 2
+        ∂((Measure.pi fun _ : Fin n ↦ μ).prod (Measure.pi fun _ : Fin n ↦ ν)) ≤
+      (64 * M ^ 2 * (Real.exp (5 * M / ε) - 1) + 4 * M ^ 2) / n := by
+  sorry
+
+include hconv hcont h1 hsl hsc hdiff in
+/-- 12.4 Semi-discrete marginals: if `μ = ∑_{k ≤ N} p_k δ_{x_k}` with `p_k > 0`, then
+`E (Ĉ - C_ε)² ≤ (64 M² (N - 1) + 4M²)/n` for every regular `h` and `ε > 0`. -/
+theorem integral_sq_empiricalRegularizedCost_semiDiscrete_le {ε : ℝ≥0} (hε : 0 < ε)
+    {c : X × Y → ℝ} (hc : Measurable c) {M : ℝ} (hcM : ∀ z, |c z| ≤ M) {N : ℕ} {xk : Fin N → X}
+    {pk : Fin N → ℝ} (hpk : ∀ k, 0 < pk k) {μ : Measure X} [IsProbabilityMeasure μ]
+    (hμ : μ = ∑ k, ENNReal.ofReal (pk k) • Measure.dirac (xk k)) {ν : Measure Y}
+    [IsProbabilityMeasure ν] (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν)
+    {n : ℕ} [NeZero n] :
+    ∫ p, (empiricalRegularizedCost h ε c p.1 p.2 -
+          (regularizedTransportCost h ε (fun z ↦ (c z : EReal)) μ ν (μ.prod ν) lb).toReal) ^ 2
+        ∂((Measure.pi fun _ : Fin n ↦ μ).prod (Measure.pi fun _ : Fin n ↦ ν)) ≤
+      (64 * M ^ 2 * (N - 1) + 4 * M ^ 2) / n := by
   sorry
 
 end Layer12
