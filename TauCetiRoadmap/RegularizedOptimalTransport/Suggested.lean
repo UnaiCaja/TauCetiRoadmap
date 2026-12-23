@@ -1738,6 +1738,7 @@ section Quadratic
 
 variable {d : ℕ}
 
+set_option hygiene false in
 local notation "E" => EuclideanSpace ℝ (Fin d)
 
 /-- 5.7 Item 1, block products move the quadratic cost to second order: for marginals of finite
@@ -2010,6 +2011,7 @@ section Euclidean
 
 variable {d : ℕ}
 
+set_option hygiene false in
 local notation "E" => EuclideanSpace ℝ (Fin d)
 
 /-- 8.1 Potentials on Euclidean data (González-Sanz–Nutz, stability paper, Proposition 2.2):
@@ -2268,6 +2270,121 @@ theorem quadraticGradientAscent_eq_gradientDescent {μ : Measure X} {ν : Measur
 
 end FirstOrder
 
+
+/-! ### 9.1–9.3 Linear rates under (E) -/
+
+section Rates
+
+variable {d : ℕ}
+
+set_option hygiene false in
+local notation "E" => EuclideanSpace ℝ (Fin d)
+
+variable {μ ν : Measure E} [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] {lam Lam : ℝ}
+  {c : E × E → ℝ} {L : ℝ≥0} {ε : ℝ≥0} {δμ : ℝ} {fs gs : E → ℝ}
+  (hd : 1 ≤ d) (hlam : 0 < lam) (hlamLam : lam ≤ Lam) (hμconv : Convex ℝ μ.support)
+  (hμcpt : IsCompact μ.support) (hμac : μ ≪ volume)
+  (hdens : ∀ᵐ x ∂(volume : Measure E), x ∈ μ.support →
+    lam ≤ (μ.rnDeriv volume x).toReal ∧ (μ.rnDeriv volume x).toReal ≤ Lam)
+  (hνcpt : IsCompact ν.support) (hL : 0 < L)
+  (hc : LipschitzWith L fun z : WithLp 2 (E × E) ↦ c (WithLp.ofLp z)) (hε : 0 < ε)
+  (hδμ : 0 < δμ) (hδμ1 : δμ ≤ 1)
+  (hball : ∀ x ∈ μ.support, ∀ r : ℝ, 0 < r → δμ * min (r ^ d) 1 ≤ (μ (Metric.ball x r)).toReal)
+  (hfs : LipschitzWith L fs) (hgs : LipschitzWith L gs)
+  (hfoc₁ : ∀ x, ∫ y, max (fs x + gs y - c (x, y)) 0 ∂ν = ε)
+  (hfoc₂ : ∀ y, ∫ x, max (fs x + gs y - c (x, y)) 0 ∂μ = ε)
+  (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν)
+
+include hd hlam hlamLam hμconv hμcpt hμac hdens hνcpt hL hc hε hδμ hδμ1 hball hfs hgs hfoc₁ hfoc₂
+
+/-- 9.1 Gradient ascent converges linearly (PL paper, Corollary 2.6): under (E), for bounded
+measurable `(f₀, g₀)`, `η ∈ (0, ε)` and `n ≥ 1`, with `M₀ = ‖f₀ ⊕ g₀ - f* ⊕ g*‖_{L^∞(μ⊗ν)}`, the
+iterates stay within `2M₀` of the potentials in `L^∞(μ ⊗ ν)`, `Δ_n ≤ (1 - q)^n Δ_0` with
+`q = η(1 - η/ε)/(γ_ε max(2M₀, ε))`, and
+`‖f_n ⊕ g_n - f* ⊕ g*‖²_{L²} ≤ γ_ε² max(2M₀, ε)² Δ_0 (1 - q)^n/(η(1 - η/ε))`. -/
+theorem quadraticGradientAscent_linear_rate {f₀ g₀ : E → ℝ} (hf₀ : IsBoundedMeasurable f₀)
+    (hg₀ : IsBoundedMeasurable g₀) {η : ℝ} (hη : 0 < η) (hηε : η < ε) {n : ℕ} (hn : 1 ≤ n) :
+    let γ : ℝ := 16 * δμ⁻¹ * max (8 * L / ε) 1 ^ d * (Lam ^ 2 / lam ^ 2) *
+      (⌈8 * L * Metric.diam μ.support / ε⌉₊ : ℝ) ^ (d + 2) /
+        ⨅ y ∈ ν.support, (ν (Metric.ball y (ε / (8 * L)))).toReal
+    let p : ℕ → (E → ℝ) × (E → ℝ) := quadraticGradientAscent ε c μ ν η f₀ g₀
+    let QOT : ℝ :=
+      (regularizedTransportCost quadPenalty ε (fun z ↦ (c z : EReal)) μ ν (μ.prod ν) lb).toReal +
+        ε / 2
+    let Δ : ℕ → ℝ := fun k ↦ QOT - (quadraticDualValue ε c μ ν μ ν (p k).1 (p k).2).toReal
+    let M₀ : ℝ :=
+      (eLpNorm (fun z : E × E ↦ f₀ z.1 + g₀ z.2 - (fs z.1 + gs z.2)) ∞ (μ.prod ν)).toReal
+    let q : ℝ := η * (1 - η / ε) / (γ * max (2 * M₀) ε)
+    (eLpNorm (fun z : E × E ↦ (p n).1 z.1 + (p n).2 z.2 - (fs z.1 + gs z.2)) ∞
+        (μ.prod ν)).toReal ≤ 2 * M₀ ∧
+      Δ n ≤ (1 - q) ^ n * Δ 0 ∧
+      (eLpNorm (fun z : E × E ↦ (p n).1 z.1 + (p n).2 z.2 - (fs z.1 + gs z.2)) 2
+          (μ.prod ν)).toReal ^ 2 ≤
+        γ ^ 2 * max (2 * M₀) ε ^ 2 * Δ 0 * (1 - q) ^ n / (η * (1 - η / ε)) := by
+  sorry
+
+/-- 9.2 Coordinate ascent is the generalized Sinkhorn algorithm of §4.1 for `quadPenalty`, shifted
+by `ε/2`: with `(φ_n, ψ_n) = regularizedSinkhorn quadPenalty ε c μ ν (g₀ - ε/2) n`, the functions
+`f_n = φ_n + ε/2`, `g_n = ψ_n + ε/2` satisfy `∫ (f_n(x) + g_n(y) - c(x, y))₊ dν(y) = ε` and
+`∫ (f_n(x) + g_{n+1}(y) - c(x, y))₊ dμ(x) = ε` at every point; and, for bounded measurable `g₀`
+(PL paper, Corollary 2.7), `‖g_{n+1} - g*‖_{L^∞(ν)} ≤ ‖f_n - f*‖_{L^∞(μ)} ≤ ‖g_n - g*‖_{L^∞(ν)}
+≤ ‖g₀ - g*‖_{L^∞(ν)}`, `Δ_n ≤ (1 - q)^n Δ_0` with `q = ε/(2γ_ε max(2‖g₀ - g*‖_{L^∞(ν)}, ε))`, and
+`‖f_n ⊕ g_n - f* ⊕ g*‖²_{L²} ≤ 2γ_ε² max(2‖g₀ - g*‖_{L^∞(ν)}, ε)² Δ_0 (1 - q)^n/ε`. -/
+theorem coordinateAscent_linear_rate {g₀ : E → ℝ} (hg₀ : IsBoundedMeasurable g₀) (n : ℕ) :
+    let γ : ℝ := 16 * δμ⁻¹ * max (8 * L / ε) 1 ^ d * (Lam ^ 2 / lam ^ 2) *
+      (⌈8 * L * Metric.diam μ.support / ε⌉₊ : ℝ) ^ (d + 2) /
+        ⨅ y ∈ ν.support, (ν (Metric.ball y (ε / (8 * L)))).toReal
+    let F : ℕ → E → ℝ := fun k x ↦
+      (regularizedSinkhorn quadPenalty ε c μ ν (fun y ↦ g₀ y - ε / 2) k).1 x + ε / 2
+    let G : ℕ → E → ℝ := fun k y ↦
+      (regularizedSinkhorn quadPenalty ε c μ ν (fun y ↦ g₀ y - ε / 2) k).2 y + ε / 2
+    let QOT : ℝ :=
+      (regularizedTransportCost quadPenalty ε (fun z ↦ (c z : EReal)) μ ν (μ.prod ν) lb).toReal +
+        ε / 2
+    let Δ : ℕ → ℝ := fun k ↦ QOT - (quadraticDualValue ε c μ ν μ ν (F k) (G k)).toReal
+    let D₀ : ℝ := (eLpNorm (fun y ↦ g₀ y - gs y) ∞ ν).toReal
+    let q : ℝ := ε / (2 * γ * max (2 * D₀) ε)
+    (∀ x, ∫ y, max (F n x + G n y - c (x, y)) 0 ∂ν = ε) ∧
+      (∀ y, ∫ x, max (F n x + G (n + 1) y - c (x, y)) 0 ∂μ = ε) ∧
+      (eLpNorm (fun y ↦ G (n + 1) y - gs y) ∞ ν).toReal ≤
+        (eLpNorm (fun x ↦ F n x - fs x) ∞ μ).toReal ∧
+      (eLpNorm (fun x ↦ F n x - fs x) ∞ μ).toReal ≤ (eLpNorm (fun y ↦ G n y - gs y) ∞ ν).toReal ∧
+      (eLpNorm (fun y ↦ G n y - gs y) ∞ ν).toReal ≤ D₀ ∧
+      Δ n ≤ (1 - q) ^ n * Δ 0 ∧
+      (eLpNorm (fun z : E × E ↦ F n z.1 + G n z.2 - (fs z.1 + gs z.2)) 2 (μ.prod ν)).toReal ^ 2 ≤
+        2 * γ ^ 2 * max (2 * D₀) ε ^ 2 * Δ 0 * (1 - q) ^ n / ε := by
+  sorry
+
+/-- 9.3 Coordinate gradient ascent converges linearly (PL paper, Corollary 2.8): under (E), for
+bounded measurable `(f₀, g₀)` and `η ∈ (0, ε/√2)`, the larger of `‖f_n - f*‖_{L^∞(μ)}` and
+`‖g_n - g*‖_{L^∞(ν)}` does not increase, `Δ_n ≤ (1 - q)^n Δ_0` with
+`q = η(1 - η/(2ε))/(2γ_ε max(2M₀, ε))`, and
+`‖f_n ⊕ g_n - f* ⊕ g*‖²_{L²} ≤ 2γ_ε² max(2M₀, ε)² Δ_0 (1 - q)^n/(η(1 - η/(2ε)))`. -/
+theorem quadraticCoordinateGradientAscent_linear_rate {f₀ g₀ : E → ℝ}
+    (hf₀ : IsBoundedMeasurable f₀) (hg₀ : IsBoundedMeasurable g₀) {η : ℝ} (hη : 0 < η)
+    (hηε : η < ε / √2) (n : ℕ) :
+    let γ : ℝ := 16 * δμ⁻¹ * max (8 * L / ε) 1 ^ d * (Lam ^ 2 / lam ^ 2) *
+      (⌈8 * L * Metric.diam μ.support / ε⌉₊ : ℝ) ^ (d + 2) /
+        ⨅ y ∈ ν.support, (ν (Metric.ball y (ε / (8 * L)))).toReal
+    let p : ℕ → (E → ℝ) × (E → ℝ) := quadraticCoordinateGradientAscent ε c μ ν η f₀ g₀
+    let QOT : ℝ :=
+      (regularizedTransportCost quadPenalty ε (fun z ↦ (c z : EReal)) μ ν (μ.prod ν) lb).toReal +
+        ε / 2
+    let Δ : ℕ → ℝ := fun k ↦ QOT - (quadraticDualValue ε c μ ν μ ν (p k).1 (p k).2).toReal
+    let M₀ : ℝ :=
+      (eLpNorm (fun z : E × E ↦ f₀ z.1 + g₀ z.2 - (fs z.1 + gs z.2)) ∞ (μ.prod ν)).toReal
+    let q : ℝ := η * (1 - η / (2 * ε)) / (2 * γ * max (2 * M₀) ε)
+    max (eLpNorm (fun x ↦ (p (n + 1)).1 x - fs x) ∞ μ).toReal
+        (eLpNorm (fun y ↦ (p (n + 1)).2 y - gs y) ∞ ν).toReal ≤
+      max (eLpNorm (fun x ↦ (p n).1 x - fs x) ∞ μ).toReal
+        (eLpNorm (fun y ↦ (p n).2 y - gs y) ∞ ν).toReal ∧
+      Δ n ≤ (1 - q) ^ n * Δ 0 ∧
+      (eLpNorm (fun z : E × E ↦ (p n).1 z.1 + (p n).2 z.2 - (fs z.1 + gs z.2)) 2
+          (μ.prod ν)).toReal ^ 2 ≤
+        2 * γ ^ 2 * max (2 * M₀) ε ^ 2 * Δ 0 * (1 - q) ^ n / (η * (1 - η / (2 * ε))) := by
+  sorry
+
+end Rates
 
 /-! ### 9.5 The quadratic transform in closed form -/
 
