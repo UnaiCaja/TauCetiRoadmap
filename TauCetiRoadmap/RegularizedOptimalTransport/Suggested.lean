@@ -2700,8 +2700,8 @@ theorem quadratic_potentials_stability :
 `𝒴 ⊇ Ω_ν ∪ Ω_ν'`, with `Δ_* = 2L (W₁(μ, μ')² + W₁(ν, ν')²)^{1/2} + ‖c - c'‖_{𝒳×𝒴} + |ε - ε'|`,
 `q̂_ε = q_ν(ε/(4L))`, `κ̂_ε = δ_μ min((ε/(4L))^d, 1)` and
 `η̂_ε = min(ε√ϑ_ε/(2γ_ε), ε q̂_ε/(2(1 + γ_ε)), ε κ̂_ε/(2(1 + γ_ε)))`: if `Δ_* < η̂_ε`, then with
-`a = ∫ (g' - g) dν`, `‖f - f' - a‖_𝒳 ≤ (1 + γ_ε) q̂_ε⁻¹ Δ_*`, `‖g - g' + a‖_𝒴 ≤ (1 + γ_ε) κ̂_ε⁻¹ Δ_*`
-and `‖h - h'‖_{𝒳×𝒴} ≤ (1 + γ_ε)(q̂_ε⁻¹ + κ̂_ε⁻¹) Δ_*`. The norms are suprema over the sets. -/
+`a = ∫ (g' - g) dν`, `‖f - f' - a‖_𝒳 ≤ (1 + γ_ε) q̂_ε⁻¹ Δ_*`,
+`‖g - g' + a‖_𝒴 ≤ (1 + γ_ε) κ̂_ε⁻¹ Δ_*` and `‖h - h'‖_{𝒳×𝒴} ≤ (1 + γ_ε)(q̂_ε⁻¹ + κ̂_ε⁻¹) Δ_*`. The norms are suprema over the sets. -/
 theorem quadratic_potentials_uniform_stability {𝒳 𝒴 : Set E}
     (h𝒳 : μ.support ∪ μ'.support ⊆ 𝒳) (h𝒴 : ν.support ∪ ν'.support ⊆ 𝒴) :
     let γ : ℝ := 16 * δμ⁻¹ * max (8 * L / ε) 1 ^ d * (Lam ^ 2 / lam ^ 2) *
@@ -2802,6 +2802,144 @@ theorem transportPolytope_eq_convexHull_extremePoints {a : ι → ℝ} {b : κ �
       (extremePoints ℝ (_root_.Matrix.transportPolytope a b)).Finite ∧
       convexHull ℝ (extremePoints ℝ (_root_.Matrix.transportPolytope a b)) =
         _root_.Matrix.transportPolytope a b := by
+  sorry
+
+
+section Brenier
+
+variable {d : ℕ}
+
+set_option hygiene false in
+local notation "E" => EuclideanSpace ℝ (Fin d)
+
+variable {μ ν : Measure E} [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] {lam Lam : ℝ}
+  {c : E × E → ℝ} {L : ℝ≥0}
+  (hd : 1 ≤ d) (hlam : 0 < lam) (hlamLam : lam ≤ Lam) (hμconv : Convex ℝ μ.support)
+  (hμcpt : IsCompact μ.support) (hμac : μ ≪ volume)
+  (hdens : ∀ᵐ x ∂(volume : Measure E), x ∈ μ.support →
+    lam ≤ (μ.rnDeriv volume x).toReal ∧ (μ.rnDeriv volume x).toReal ≤ Lam)
+  (hνcpt : IsCompact ν.support) (hL : 0 < L)
+  (hc : LipschitzWith L fun z : WithLp 2 (E × E) ↦ c (WithLp.ofLp z))
+  (hcsq : ∀ z ∈ μ.support ×ˢ ν.support, c z = ‖z.1 - z.2‖ ^ 2 / 2)
+  (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ ν)
+
+include hd hlam hlamLam hμconv hμcpt hμac hdens hνcpt hL hc hcsq
+
+/-- 11.2 A Kantorovich pair (continuous `φ₀` on `Ω_μ`, `ψ₀` on `Ω_ν`, `φ₀ ⊕ ψ₀ ≤ c` on
+`Ω_μ × Ω_ν`, `∫ φ₀ dμ + ∫ ψ₀ dν = C₀`) exists and is unique up to the gauge on the supports. `C₀`
+is the real value of `transportCostBddBelow`. -/
+theorem existsUnique_kantorovichPair :
+    (∃ φ₀ ψ₀ : E → ℝ, ContinuousOn φ₀ μ.support ∧ ContinuousOn ψ₀ ν.support ∧
+      (∀ x ∈ μ.support, ∀ y ∈ ν.support, φ₀ x + ψ₀ y ≤ c (x, y)) ∧
+      ∫ x, φ₀ x ∂μ + ∫ y, ψ₀ y ∂ν = (transportCostBddBelow (fun z ↦ (c z : EReal)) μ ν lb).toReal) ∧
+    ∀ φ₀ ψ₀ φ₁ ψ₁ : E → ℝ, ContinuousOn φ₀ μ.support → ContinuousOn ψ₀ ν.support →
+      ContinuousOn φ₁ μ.support → ContinuousOn ψ₁ ν.support →
+      (∀ x ∈ μ.support, ∀ y ∈ ν.support, φ₀ x + ψ₀ y ≤ c (x, y)) →
+      (∀ x ∈ μ.support, ∀ y ∈ ν.support, φ₁ x + ψ₁ y ≤ c (x, y)) →
+      ∫ x, φ₀ x ∂μ + ∫ y, ψ₀ y ∂ν = (transportCostBddBelow (fun z ↦ (c z : EReal)) μ ν lb).toReal →
+      ∫ x, φ₁ x ∂μ + ∫ y, ψ₁ y ∂ν = (transportCostBddBelow (fun z ↦ (c z : EReal)) μ ν lb).toReal →
+      ∃ a : ℝ, (∀ x ∈ μ.support, φ₁ x = φ₀ x + a) ∧ ∀ y ∈ ν.support, ψ₁ y = ψ₀ y - a := by
+  sorry
+
+/-- 11.2 Convergence of the potentials: Lipschitz potentials `(f_ε, g_ε)` with the first-order
+conditions, normalized by `f_ε(x₀) = 0` at `x₀ ∈ Ω_μ`, converge uniformly on `Ω_μ` and `Ω_ν` as
+`ε ↓ 0` to the Kantorovich pair with `φ₀(x₀) = 0`. -/
+theorem tendstoUniformlyOn_quadratic_potentials {x₀ : E} (hx₀ : x₀ ∈ μ.support)
+    {f g : ℝ≥0 → E → ℝ} (hf : ∀ ε, 0 < ε → LipschitzWith L (f ε))
+    (hg : ∀ ε, 0 < ε → LipschitzWith L (g ε))
+    (hfoc₁ : ∀ ε, 0 < ε → ∀ x, ∫ y, max (f ε x + g ε y - c (x, y)) 0 ∂ν = ε)
+    (hfoc₂ : ∀ ε, 0 < ε → ∀ y, ∫ x, max (f ε x + g ε y - c (x, y)) 0 ∂μ = ε)
+    (hnorm : ∀ ε, 0 < ε → f ε x₀ = 0) {φ₀ ψ₀ : E → ℝ} (hφ₀ : ContinuousOn φ₀ μ.support)
+    (hψ₀ : ContinuousOn ψ₀ ν.support)
+    (hle : ∀ x ∈ μ.support, ∀ y ∈ ν.support, φ₀ x + ψ₀ y ≤ c (x, y))
+    (hval : ∫ x, φ₀ x ∂μ + ∫ y, ψ₀ y ∂ν =
+      (transportCostBddBelow (fun z ↦ (c z : EReal)) μ ν lb).toReal) (hφ₀x₀ : φ₀ x₀ = 0) :
+    TendstoUniformlyOn f φ₀ (𝓝[>] 0) μ.support ∧ TendstoUniformlyOn g ψ₀ (𝓝[>] 0) ν.support := by
+  sorry
+
+/-- 11.2 Outer and inner bounds, and Hausdorff convergence: for optimal couplings `π_ε`, the
+optimal plan `π₀` (`IsRegularizedOptimal` at `ε = 0`) and the contact set `Z` of a Kantorovich
+pair: every open `U ⊇ Z` contains `spt π_ε` for all small `ε > 0`; every open set meeting
+`spt π₀` meets `spt π_ε` for all small `ε > 0`; and if `Z = spt π₀`, the Hausdorff distance of
+the supports, for the metric of `WithLp 2 (E × E)`, tends to `0`. -/
+theorem support_quadratic_optimal_tendsto {π : ℝ≥0 → Measure (E × E)}
+    (hπ : ∀ ε, 0 < ε →
+      IsRegularizedOptimal quadPenalty ε (fun z ↦ (c z : EReal)) (π ε) μ ν (μ.prod ν) lb)
+    {π₀ : Measure (E × E)}
+    (hπ₀ : IsRegularizedOptimal quadPenalty 0 (fun z ↦ (c z : EReal)) π₀ μ ν (μ.prod ν) lb)
+    {φ₀ ψ₀ : E → ℝ} (hφ₀ : ContinuousOn φ₀ μ.support) (hψ₀ : ContinuousOn ψ₀ ν.support)
+    (hle : ∀ x ∈ μ.support, ∀ y ∈ ν.support, φ₀ x + ψ₀ y ≤ c (x, y))
+    (hval : ∫ x, φ₀ x ∂μ + ∫ y, ψ₀ y ∂ν =
+      (transportCostBddBelow (fun z ↦ (c z : EReal)) μ ν lb).toReal) :
+    let Z : Set (E × E) := {z | z.1 ∈ μ.support ∧ z.2 ∈ ν.support ∧ φ₀ z.1 + ψ₀ z.2 = c z}
+    (∀ U : Set (E × E), IsOpen U → Z ⊆ U → ∀ᶠ ε in 𝓝[>] 0, (π ε).support ⊆ U) ∧
+      (∀ U : Set (E × E), IsOpen U → (U ∩ π₀.support).Nonempty →
+        ∀ᶠ ε in 𝓝[>] 0, (U ∩ (π ε).support).Nonempty) ∧
+      (Z = π₀.support → Tendsto (fun ε ↦ Metric.hausdorffDist
+        (WithLp.toLp 2 '' (π ε).support : Set (WithLp 2 (E × E)))
+        (WithLp.toLp 2 '' π₀.support)) (𝓝[>] 0) (𝓝 0)) := by
+  sorry
+
+end Brenier
+
+/-- 11.3 Self-transport, concavity (Wiesel–Xu, Lemma 2.2): for `μ = ν` with `μ ≪ volume`,
+`spt μ ⊆ closedBall 0 1` and connected interior, `c` `L`-Lipschitz and symmetric with
+`c(x, y) = ‖x - y‖²/2` on the closed unit ball, and a potential `f = g` satisfying the
+first-order condition at every point, `x ↦ f(x) - ‖x‖²/2` is concave on the closed unit ball. -/
+theorem concaveOn_selfTransport_potential {d : ℕ} (hd : 1 ≤ d)
+    {μ : Measure (EuclideanSpace ℝ (Fin d))} [IsProbabilityMeasure μ] (hμac : μ ≪ volume)
+    (hμ1 : μ.support ⊆ Metric.closedBall 0 1) (hint : IsConnected (interior μ.support))
+    {c : EuclideanSpace ℝ (Fin d) × EuclideanSpace ℝ (Fin d) → ℝ} {L : ℝ≥0}
+    (hc : LipschitzWith L fun z : WithLp 2 (EuclideanSpace ℝ (Fin d) ×
+      EuclideanSpace ℝ (Fin d)) ↦ c (WithLp.ofLp z))
+    (hsymm : ∀ x y, c (x, y) = c (y, x))
+    (hcsq : ∀ x ∈ Metric.closedBall (0 : EuclideanSpace ℝ (Fin d)) 1,
+      ∀ y ∈ Metric.closedBall (0 : EuclideanSpace ℝ (Fin d)) 1, c (x, y) = ‖x - y‖ ^ 2 / 2)
+    {ε : ℝ≥0} (hε : 0 < ε) {f : EuclideanSpace ℝ (Fin d) → ℝ} (hf : LipschitzWith L f)
+    (hfoc : ∀ x, ∫ y, max (f x + f y - c (x, y)) 0 ∂μ = ε) :
+    ConcaveOn ℝ (Metric.closedBall 0 1) fun x ↦ f x - ‖x‖ ^ 2 / 2 := by
+  sorry
+
+/-- 11.3 Properties of `δ_ST(ε) = inf {r > 0 : r ρ(√r) > ε}`, `ρ(r) = inf_{x ∈ spt μ} μ(B_r(x))`
+(Wiesel–Xu, Lemma 3.2): it is nondecreasing, `δ_ST(ε) ≥ ε`, and
+`δ_ST(Cε) ≤ max(C, 1) δ_ST(ε)` for `C > 0`. -/
+theorem deltaST_properties {d : ℕ} {μ : Measure (EuclideanSpace ℝ (Fin d))}
+    [IsProbabilityMeasure μ] (hμ1 : μ.support ⊆ Metric.closedBall 0 1) :
+    let δST : ℝ → ℝ := fun ε ↦ sInf {r : ℝ | 0 < r ∧
+      ε < r * ⨅ x ∈ μ.support, (μ (Metric.ball x √r)).toReal}
+    MonotoneOn δST (Ioi 0) ∧ (∀ ε, 0 < ε → ε ≤ δST ε) ∧
+      ∀ ε C : ℝ, 0 < ε → 0 < C → δST (C * ε) ≤ max C 1 * δST ε := by
+  sorry
+
+/-- 11.3 Upper and lower bounds and the explicit rate (Wiesel–Xu, Theorems 3.1 and 3.4): there are
+universal constants `C_ub` and `C_lb > 0` (chosen before all data, the dimension included, as the
+README's "universal" reads) such that, in the setting of `concaveOn_selfTransport_potential`, the
+optimal coupling `π_ε` satisfies `sup_{spt π_ε} ‖x - y‖ ≤ C_ub min(δ_ST(ε)^{1/2}, diam(spt μ))`,
+some `(x, y) ∈ spt π_ε` has `‖x - y‖ ≥ √2 C_lb min(δ_ST(ε)^{1/2}, diam(spt μ))`, and, for a
+ball constant `δ_μ` and `ε < δ_μ`, `δ_ST(ε) ≤ (ε/δ_μ)^{2/(d+2)}` and
+`sup_{spt π_ε} ‖x - y‖ ≤ C_ub (ε/δ_μ)^{1/(d+2)}`. -/
+theorem selfTransport_support_bounds :
+    ∃ Cub Clb : ℝ, 0 < Clb ∧ ∀ (d : ℕ), 1 ≤ d →
+    ∀ (μ : Measure (EuclideanSpace ℝ (Fin d))) [IsProbabilityMeasure μ], μ ≪ volume →
+    μ.support ⊆ Metric.closedBall 0 1 → IsConnected (interior μ.support) →
+    ∀ (c : EuclideanSpace ℝ (Fin d) × EuclideanSpace ℝ (Fin d) → ℝ) (L : ℝ≥0),
+    (LipschitzWith L fun z : WithLp 2 (EuclideanSpace ℝ (Fin d) ×
+      EuclideanSpace ℝ (Fin d)) ↦ c (WithLp.ofLp z)) →
+    (∀ x y, c (x, y) = c (y, x)) →
+    (∀ x ∈ Metric.closedBall (0 : EuclideanSpace ℝ (Fin d)) 1,
+      ∀ y ∈ Metric.closedBall (0 : EuclideanSpace ℝ (Fin d)) 1, c (x, y) = ‖x - y‖ ^ 2 / 2) →
+    ∀ (lb : IntegrableSplitLowerBound (fun z ↦ (c z : EReal)) μ μ) (ε : ℝ≥0), 0 < ε →
+    ∀ π : Measure (EuclideanSpace ℝ (Fin d) × EuclideanSpace ℝ (Fin d)),
+    IsRegularizedOptimal quadPenalty ε (fun z ↦ (c z : EReal)) π μ μ (μ.prod μ) lb →
+    let δST : ℝ := sInf {r : ℝ | 0 < r ∧
+      (ε : ℝ) < r * ⨅ x ∈ μ.support, (μ (Metric.ball x √r)).toReal}
+    (⨆ z ∈ π.support, ‖z.1 - z.2‖) ≤ Cub * min (√δST) (Metric.diam μ.support) ∧
+      (∃ z ∈ π.support, √2 * Clb * min (√δST) (Metric.diam μ.support) ≤ ‖z.1 - z.2‖) ∧
+      ∀ δμ : ℝ, 0 < δμ → δμ ≤ 1 →
+        (∀ x ∈ μ.support, ∀ r : ℝ, 0 < r → δμ * min (r ^ d) 1 ≤ (μ (Metric.ball x r)).toReal) →
+        (ε : ℝ) < δμ →
+        δST ≤ (ε / δμ) ^ (2 / ((d : ℝ) + 2)) ∧
+          (⨆ z ∈ π.support, ‖z.1 - z.2‖) ≤ Cub * (ε / δμ) ^ (1 / ((d : ℝ) + 2)) := by
   sorry
 
 end Layer11
